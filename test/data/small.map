@@ -1,0 +1,9 @@
+(:map :name "small" :crs "EPSG:25833" :origin (278700 6682100) :credit ("a's data" "b's data")
+ (:layer :map :from "x.py"
+  (:building :id "w1" :ref "7" :kind :retail :levels 2 :loops ((0 0 10 0 10 10 0 10) (2 2 2 4 4 4 4 2)))
+  (:road :id "r1" :surface :asphalt :w 6.5 :kind :enkel_bilveg_f :line (-1.5 3.25 20 3.25))
+  (:area :surface :paving :kind :parking :loops ((20 0 30 0 30 10))))
+ (:layer :edits :from "sheets/s.svg"
+  (:delete :id "r1")
+  (:building :id "w1" :h 6.9 :roof :flat :ridge (0 5 10 5))
+  (:building :id "new-1" :h 13 :loops ((40 0 50 0 50 10)))))
