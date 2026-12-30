@@ -614,6 +614,31 @@ deep in and out? one out across its width; clear? when out? clear out across it.
                   (push (getf door :at) taken)
                   door)))
 
+; ZONES ---------------------------------------------------------------------------------------
+; QQQ: the cells of (in? x y) as zones: seeds apart cells apart, most room first, and in front of
+; them the first cell of each piece lo cells or more that none fell in, grown from all at once. a
+; piece under lo cells is no zone. the host draws each zone's kind. moved from campus/src/enrich/
+; ground.lisp's step/zones (2026-12-30), and teig's copy gone.
+
+(defun zones (nx ny in? apart lo &aux (zone (make-array (list nx ny) :element-type 'fixnum :initial-element -1)))
+  "QQQ: (values seeds cells): seeds ((x y) ...), and cells ((x y) ...) a list a seed, the zone grown
+from it, x outer."
+  (multiple-value-bind (ids n sizes) (pieces nx ny in?)
+    (let* ((sizes (coerce sizes 'vector))
+           (seeds (remove-if (lambda (c) (< (aref sizes (aref ids (first c) (second c))) lo))
+                             (spread (dist nx ny in? :border nil) 2 apart)))
+           (firsts (make-array n :initial-element nil)))
+      (do-cells (x y nx ny) (let ((k (aref ids x y))) (when (and k (null (aref firsts k))) (setf (aref firsts k) (list x y)))))
+      (dotimes (k n)
+        (when (and (>= (aref sizes k) lo) (notany (lambda (c) (eql k (aref ids (first c) (second c)))) seeds))
+          (push (aref firsts k) seeds)))
+      (grow-fronts! (loop for (x y) in seeds for k from 0 collect (progn (setf (aref zone x y) k) (list k (list x y))))
+                    (lambda (x y) (and (array-in-bounds-p zone x y) (funcall in? x y) (< (aref zone x y) 0)))
+                    (lambda (k x y) (setf (aref zone x y) k)))
+      (let ((cells (make-array (length seeds) :initial-element nil)))
+        (do-cells (x y nx ny) (let ((k (aref zone x y))) (when (>= k 0) (push (list x y) (aref cells k)))))
+        (values seeds (map 'list #'nreverse cells))))))
+
 ; MASKS ---------------------------------------------------------------------------------------
 ; QQQ: a mask is a set of cells written as data, evaluated into a bit grid. the ops that combine
 ; masks are the same for every host, so they are here: a host evaluates t, nil, a mask's name and

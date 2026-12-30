@@ -12,7 +12,8 @@
 ;   6. paths: each plaza joined to the gates (the map's roads come in there) or a path before it, the
 ;      nearest first, on :walkable, :path-w wide, a step :busy-cost more on :busy (by the map's
 ;      roads, so a path does not run beside one)
-;   7. zones: the lawn left, seeds about :zone-cells apart grown at once, each a kind of :zones
+;   7. zones: the lawn left, seeds about :zone-cells apart grown at once (teig/grid's ZONES), each a
+;      kind of :zones
 ; the layer: the map's buildings mostly in the patch deleted; the patch an area of :base-surface;
 ; the plazas and the zones with a :surface areas; the paths roads (centre lines); the buildings
 ; footprints with :h (:storeys of :storey-h), :roof and :recipe. the ground is flat.
@@ -200,28 +201,14 @@ first plaza."
 
 ; 7. ZONES --------------------------------------------------------------------------------------
 
-(defun -zones (&aux (g *gen*) (gr (gen-ground g)) (nx (array-dimension gr 0)) (ny (array-dimension gr 1))
-                    (zone (make-array (list nx ny) :element-type 'fixnum :initial-element -1)))
-  "QQQ: the lawn the paths leave as zones (campus's step/zones, its fields not)."
-  (flet ((lawn? (i j) (and (array-in-bounds-p gr i j) (eq (aref gr i j) :lawn))))
-    (multiple-value-bind (ids n sizes) (pieces nx ny #'lawn?)
-      (let* ((sizes (coerce sizes 'vector)) (lo (par :zone-min-cells))
-             (seeds (remove-if (lambda (c) (< (aref sizes (aref ids (first c) (second c))) lo))
-                               (spread (dist nx ny #'lawn? :border nil) 2 (isqrt (par :zone-cells)))))
-             (firsts (make-array n :initial-element nil)))
-        ; QQQ: a piece big enough without a seed: its first cell
-        (do-cells (i j nx ny) (let ((k (aref ids i j))) (when (and k (null (aref firsts k))) (setf (aref firsts k) (list i j)))))
-        (dotimes (k n)
-          (when (and (>= (aref sizes k) lo) (notany (lambda (c) (eql k (aref ids (first c) (second c)))) seeds))
-            (setf seeds (append seeds (list (aref firsts k))))))
-        (grow-fronts! (loop for c in seeds for k from 0 collect (progn (setf (aref zone (first c) (second c)) k) (list k c)))
-                      (lambda (a b) (and (lawn? a b) (< (aref zone a b) 0)))
-                      (lambda (k a b) (setf (aref zone a b) k)))
-        (let* ((rows (par :zones)) (ms (mapcar (lambda (r) (let ((m (getf (rest r) :when))) (and m (mask m)))) rows))
-               (kinds (loop for (i j) in seeds collect (weighted (or (loop for r in rows for m in ms when (or (null m) (on? m i j)) collect r) rows))))
-               (cells (make-array (length seeds) :initial-element nil)))
-          (do-cells (i j nx ny) (let ((z (aref zone i j))) (when (>= z 0) (push (list i j) (aref cells z)) (setf (aref gr i j) (first (nth z kinds))))))
-          (setf (gen-zones g) (loop for k in kinds for z from 0 collect (list (first k) (getf (rest k) :surface) (nreverse (aref cells z))))))))))
+(defun -zones (&aux (g *gen*) (gr (gen-ground g)))
+  "QQQ: the lawn the paths leave as zones (teig/grid's zones; campus's fields not)."
+  (multiple-value-bind (seeds cells) (zones (array-dimension gr 0) (array-dimension gr 1) (lambda (i j) (eq (aref gr i j) :lawn))
+                                            (isqrt (par :zone-cells)) (par :zone-min-cells))
+    (let* ((rows (par :zones)) (ms (mapcar (lambda (r) (let ((m (getf (rest r) :when))) (and m (mask m)))) rows))
+           (kinds (loop for (i j) in seeds collect (weighted (or (loop for r in rows for m in ms when (or (null m) (on? m i j)) collect r) rows)))))
+      (loop for k in kinds for cs in cells do (loop for (i j) in cs do (setf (aref gr i j) (first k))))
+      (setf (gen-zones g) (loop for k in kinds for cs in cells collect (list (first k) (getf (rest k) :surface) cs))))))
 
 ; THE LAYER -------------------------------------------------------------------------------------
 

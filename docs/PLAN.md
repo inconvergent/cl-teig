@@ -221,7 +221,13 @@ tested. Each step ends with its checks and a suggested commit, and waits for the
   three best, 4 widths apart), and teig's `-door-strip` and its own scan go. campus prefers clear
   doors (a street front), teig takes only those. Done 2026-12-30: campus's 41 cases the same as its
   reference, its definition checks the same; `gen-1.map` unchanged; teig's tests pass.
-- After it, the last step teig copied (campus's zones) can follow the same way.
+- 1f. Zones: campus's zone split (the lawn's pieces, seeds spread apart, one at the first cell of
+  each piece big enough that none fell in, grown at once) moves to `teig/grid` (ZONES) as `zones`,
+  and teig's copy goes. Each host draws the kinds: campus by area, with a seed's own random state,
+  and its fields; teig from `:zones`. The seedless pieces' seeds go in front (campus's order; teig
+  appended them), which changes no zone of `gen-1.map`. Done 2026-12-30: campus's 41 cases the
+  same as its reference, its definition checks the same; `gen-1.map` unchanged; teig's tests pass.
+  Step 1 is done with it.
 
 **Step 2: the sites on the map form** (the decision on site data; open question 5).
 - The geodata tools write each site's `.map`; `sketch_read.py` writes edit layers.
