@@ -23,7 +23,8 @@ campus.core uses it and exports its names again."))
     #:layer #:layer-p #:layer-name #:layer-props #:layer-features
     #:tmap #:tmap-p #:map-header #:map-layers #:map-get
     #:*loops-keys* #:*line-keys* #:read-map #:parse-map #:write-map #:resolve
-    #:*paint-order* #:patch #:patch-p #:patch-feature #:patch-cell #:patch-nx #:patch-ny #:patch-in
+    #:*paint-order* #:patch #:patch-p #:patch-feature #:patch-ox #:patch-oy #:patch-ux #:patch-uy #:patch-cell
+    #:patch-nx #:patch-ny #:patch-in
     #:patch-at #:patch-gates #:patch-xy #:patch-ij #:patch-loops #:patch-line
     #:*gen-params* #:generate)
   (:documentation "QQQ: a map form in lisp data (areas, roads, footprints, trees, patches in

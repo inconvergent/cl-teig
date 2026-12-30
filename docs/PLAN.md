@@ -302,10 +302,41 @@ checks and a suggested commit:
 - 3c. campus: a world into another scene. `world->scene` can build into a given scene, through a
   placement (an offset, a turn, a base height) at campus's three gmsh calls, and only the
   buildings' builders. None by default. Checks: campus's cases unchanged.
+  Done 2026-12-30: `(world->scene wd :into sc :place p)`. The placement is gmsh's own
+  (`gmsh:make-place`), applied once to the verts the builders made (`tx-range!`), so the three
+  gmsh calls are untouched and gmsh is unchanged. Into a scene, only the builders with a
+  `:build` run (`levels`, `shells`): no ground, rims, road lines, fences or land, no ground pieces
+  (benches, site lights, outdoor plants: the only pieces on level 0 in no building's cell) and no
+  camera. Campus's materials that the scene lacks are added; the scene's own stay. Checks:
+  campus's 42 cases the same. gen-1.map's p-b1 built into an empty scene (22084 verts, the
+  building's alone, 49 ground pieces left out, no material missing); placed turned 90 degrees and
+  moved, every vert is exactly where expected; a turned copy into campus's own scene, rendered.
 - 3d. stad: recipe buildings by campus. The tile's buildings with a `:recipe` are built by campus
   (3b) into the tile's scene (3c), each on the lowest ground under it; stad's own massing leaves
   them out; the OBJ and IFC exports carry them. A check case with sentrum-g1. Checks: stad's
   other cases unchanged.
+  Done 2026-12-30:
+  - **Build:** stad depends on campus whole. `correct-tile!` keeps a recipe building out of the
+    footprints and clears its DOM to the ground. stad's `src/recipes.lisp` builds each one in
+    the crop with campus's new `world/from-map` (the world and its patch) into the tile's scene
+    (`world->scene :into`), placed by gmsh's placement (the patch's corner from the map's frame
+    into the tile's, its x direction, z at the lowest DTM along the outline). Its seed comes
+    from its id.
+  - **Terrain:** it has a hole where a recipe building stands: the outline's points are terrain
+    points on the bare ground, no cell inside is a vert, and a triangle whose middle is inside
+    is dropped. So the ground meets the walls and never shows in the rooms.
+  - **Exports:** each building is a mesh read back from the scene, for the OBJ
+    (`building_<id>`, a csv row) and the IFC (a "Generated building" proxy, a surface model per
+    family).
+  - **Other changes:** campus's `world->scene :into` now sets campus's templates over the
+    scene's of the same name (stad's raw lamp families get campus's sky-scaled ones). teig
+    exports `patch-ox`, `patch-oy`, `patch-ux` and `patch-uy`.
+  - **Checks:** sentrum-g1's three buildings built (crop 200, about 25k verts each, under a
+    second in all) and rendered; a new stad case `g1`; stad's other cases the same; campus's 42
+    cases the same.
+  - **Open:** campus's roof towers rise up to 1.5 storeys over the map's `:h` (strip-b1: 16.2 m
+    for 9.6 m). On a slope the uphill side's ground floor is partly under the ground (strip-b1:
+    up to 1.06 m). The IFC carries rooms and furniture too (22 MB for the g1 crop).
 
 ## Open questions
 
