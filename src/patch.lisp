@@ -148,27 +148,14 @@ tol (m)."
                      (setf (aref pieces k) (append (aref pieces k) (list m))))))
       (coerce pieces 'list))))
 
-(defun -dp (pts tol)
-  "QQQ: the points of pts ((x y) ...) douglas-peucker keeps within tol of the line through them, the
-ends kept."
-  (let ((v (coerce pts 'vector)))
-    (labels ((rec (lo hi)
-               (let ((bi (loop with best = tol with bi = nil
-                               for k from (1+ lo) below hi
-                               for d = (apply #'gmsh:pt/seg-dist (append (aref v k) (aref v lo) (aref v hi)))
-                               when (> d best) do (setf best d bi k)
-                               finally (return bi))))
-                 (if bi (append (rec lo bi) (rest (rec bi hi))) (list (aref v lo) (aref v hi))))))
-      (if (< (length v) 3) pts (rec 0 (1- (length v)))))))
-
 (defun patch-line (p cells &key (tol 0d0))
   "QQQ: the route cells ((i j) ...) through the patch p as a line in the map's frame: the middles of
 its ends and of the cells it turns at, or those douglas-peucker keeps within tol (m)."
   (let* ((v (coerce cells 'vector)) (n (length v))
-         (pts (loop for k below n
-                    for (i j) = (aref v k)
-                    when (or (= k 0) (= k (1- n))
-                             (destructuring-bind ((a b) (c d)) (list (aref v (1- k)) (aref v (1+ k))) (or (/= (- i a) (- c i)) (/= (- j b) (- d j)))))
-                      collect (list (+ i 0.5d0) (+ j 0.5d0)))))
-    (-dvec (loop for (u w) in (if (plusp tol) (-dp pts (/ tol (patch-cell p))) pts) nconc (multiple-value-list (-to-map p u w)))
-           2 "a route")))
+         (pts (gmsh:loop/make (loop for k below n
+                                    for (i j) = (aref v k)
+                                    when (or (= k 0) (= k (1- n))
+                                             (destructuring-bind ((a b) (c d)) (list (aref v (1- k)) (aref v (1+ k))) (or (/= (- i a) (- c i)) (/= (- j b) (- d j)))))
+                                      collect (cons (+ i 0.5d0) (+ j 0.5d0)))))
+         (w (if (plusp tol) (gmsh:loop/pick pts (gmsh:line/simplify pts (/ tol (patch-cell p)))) pts)))
+    (-dvec (loop for q below (veq:d2$num w) nconc (multiple-value-list (veq:mvc #'-to-map p (veq:d2$ w q)))) 2 "a route")))

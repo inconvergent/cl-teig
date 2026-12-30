@@ -154,12 +154,11 @@ the grid's edge is outside too. with label, (values d near), near the (label x y
 
 (defun -shuffle (l) (if (cdr l) (coerce (rnd:shuffle (coerce l 'simple-vector)) 'list) l))
 
-(defun spread (d room apart &key max taken &aux (nx (array-dimension d 0)) (ny (array-dimension d 1))
-                                                (mark (make-array (list nx ny) :element-type 'bit :initial-element 0)))
-  "QQQ: ((x y) ...) cells with d (dist) room or more, apart from each other and taken: most room
-first, equals shuffled, at most max."
+(defun spread (d room apart &key max &aux (nx (array-dimension d 0)) (ny (array-dimension d 1))
+                                          (mark (make-array (list nx ny) :element-type 'bit :initial-element 0)))
+  "QQQ: ((x y) ...) cells with d (dist) room or more, apart from each other: most room first, equals
+shuffled, at most max."
   (flet ((take (x y) (do-box (i j x y (1- apart) nx ny) (setf (aref mark i j) 1))))
-    (loop for (x y) in taken do (take x y))
     (loop for (x y) in (stable-sort (-shuffle (cells-where nx ny (lambda (x y) (let ((v (aref d x y))) (and v (>= v room))))))
                              #'> :key (lambda (p) (aref d (first p) (second p))))
           while (or (null max) (< (length out) max))
