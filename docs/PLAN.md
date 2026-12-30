@@ -229,12 +229,29 @@ tested. Each step ends with its checks and a suggested commit, and waits for the
   same as its reference, its definition checks the same; `gen-1.map` unchanged; teig's tests pass.
   Step 1 is done with it.
 
-**Step 2: the sites on the map form** (the decision on site data; open question 5).
-- The geodata tools write each site's `.map`; `sketch_read.py` writes edit layers.
-- stad reads only map files and builds from teig's features: its own footprint and correction
-  structs made from them go.
-- The import (OLD FORMATS) converts the files once, then goes.
-- Checks: stad's check reference unchanged.
+**Step 2: the sites on the map form.** The owner's choices (2026-12-30): the Python tools write
+the form themselves; a sheet is read at build time into an edits layer; stad applies the edits
+with teig's `resolve`; the far and horizon files move too, so the import goes. Each part ends with
+its checks and a suggested commit.
+- 2a. Site data: `geosite.py` writes and reads the form (`write_map`, `read_map`).
+  `nannestad_vectors.py` writes each site's `dat/<stem>.map`, `<stem>_far.map` and
+  `<stem>_horizon.map` (site.txt's key `map`, was `vectors`); `sketch.py`, `intensity.py` and
+  `--check` read it. Checks: every site's three maps are, byte for byte, the text teig's import
+  of today's vectors files gives (`write-map`); stad's check reference unchanged. The vectors
+  files go. Done 2026-12-30: the 12 maps (4 sites, 803 to 13,296 features) the same text as
+  teig's; read back, `read_map` gives the doubles the old readers gave (sketch.py's shapes,
+  intensity.py's roads, `--check`'s outlines) and writes the same text again; stad's 8 cases the
+  same as its reference. In git: the tile's map (`.gitignore`); the far and horizon maps not.
+- 2b. Sheets: `sketch_read.py` prints an edits layer, `(:layer :edits :from SHEET :site NAME
+  ...)`. An unroad is the delete of the road with those ends, its id found in the site's map.
+  stad reads the layer as a map's. Checks: c1 unchanged; the sketch case's text is the new form
+  (its reference remade once), the plain and mangled saves the same.
+- 2c. Corrections by resolve: the site's map and its edits layers are resolved once (amended
+  features with their priors, and the deletes that removed one). `correct-tile!` works from the
+  edited features; stad's own id table, `-cor-of` and the correction struct go. Footprints, roads
+  and areas stay stad's structs (its working data). Checks: stad's reference unchanged.
+- 2d. The import goes: teig's `src/import.lisp` and its tests, stad's paths to the old formats.
+  Checks: teig's tests pass; stad's reference unchanged.
 
 **Step 3: campus builds from a teig map** (open question 6). A generated building's recipe key is
 built by campus (facades, interiors) in a stad site, and a campus world's ground can come from a
@@ -246,13 +263,16 @@ map's features.
 2. **Road ids.** Map roads have no ids today: the sheet numbers them in file order, and `unroad`
    matches a road by its ends. Can nannestad_vectors.py keep NVDB's and OSM's own ids? Until it
    can: the file order (`r1`, `r2`, ...), as the sheet does. Stage 2's import turns an unroad into
-   a delete of the road with those ends (done).
+   a delete of the road with those ends (done). Step 2 keeps the file order: a sheet is read at
+   build time, so its unroads find their ids in the map as it is then. An edits layer kept in a
+   file would want the sources' own ids.
 3. **campus's code: copy or share?** Copied for milestone 1. Shared from milestone 2 (step 1): the
    code lives in teig and campus uses it.
 4. **Heights in a patch.** Flat in milestone 1. Later the host passes a height function (stad's DTM,
    campus's height field), so teig needs no rasters of its own.
-5. **Sheets.** When should sketch_read.py write the map form? It can stay on correction lines until
-   stage 2 has the import working.
+5. **Sheets.** When should sketch_read.py write the map form? In milestone 2's step 2 (2b): it
+   prints an edits layer, which stad reads at build time.
 6. **campus worlds.** When does campus build from a teig map (a world's ground from map features)?
    After milestone 1.
-7. **The far and horizon vectors files.** Moved to the map form after the tile's file, or never.
+7. **The far and horizon vectors files.** Moved to the map form with the tile's (step 2, 2a), so the
+   import can go.
