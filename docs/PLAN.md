@@ -245,11 +245,22 @@ its checks and a suggested commit.
 - 2b. Sheets: `sketch_read.py` prints an edits layer, `(:layer :edits :from SHEET :site NAME
   ...)`. An unroad is the delete of the road with those ends, its id found in the site's map.
   stad reads the layer as a map's. Checks: c1 unchanged; the sketch case's text is the new form
-  (its reference remade once), the plain and mangled saves the same.
+  (its reference remade once), the plain and mangled saves the same. Done 2026-12-30: for the
+  test edit and nannestad's sheets (sentrum, sentrum-edit, a, b, c) the layer is, byte for byte,
+  what teig's import made of the old lines; its warnings are the layer's `:warnings`, which stad
+  prints; the site comes from the original sheet (a mangled save may lose its own); c1 as it was,
+  the sketch reference remade, plain and mangled the same (the check leaves out `:from`).
 - 2c. Corrections by resolve: the site's map and its edits layers are resolved once (amended
   features with their priors, and the deletes that removed one). `correct-tile!` works from the
   edited features; stad's own id table, `-cor-of` and the correction struct go. Footprints, roads
-  and areas stay stad's structs (its working data). Checks: stad's reference unchanged.
+  and areas stay stad's structs (its working data). Checks: stad's reference unchanged. Done
+  2026-12-30: `read-edits` resolves the tile's map with the edits layers (their names must not
+  be the map's, their frame the map's); an edited feature is one of theirs, an amend one with a
+  prior of the map's (a reshape: its loops not its prior's), and `gone` gives what each delete
+  removed (a building or a road). `correct-tile!` takes them in the order resolve gives (amends
+  where the map has them, new ones as drawn). A building changed by two layers is now one change
+  (its roof over its last outline). Checks: c1 the same; nannestad's sheet and sentrum-b built at crop 400 by this and by the last
+  commit give the same OBJ, IFC and building csv; stad's reference unchanged.
 - 2d. The import goes: teig's `src/import.lisp` and its tests, stad's paths to the old formats.
   Checks: teig's tests pass; stad's reference unchanged.
 
