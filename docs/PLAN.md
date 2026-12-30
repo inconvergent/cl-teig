@@ -348,6 +348,14 @@ checks and a suggested commit:
   with `-num`, so it lost its `num` argument; the generator its own `on?` and `num`.
 - `join-maps`: one map of several maps' layers, the first's header, an error when their
   `:origin` differ; stad's corrections and campus's `map=` use it.
+
+**Review, batch C (2026-12-30):** one cell-edge tracer. `teig/grid:cell-loops` traces the cells
+of a window that a test holds for as loops on their edges (outlines counter-clockwise, holes
+clockwise, cells touching only at a corner apart), each from its first corner in order, with a
+cell on its left. `patch-loops` and stad's building outlines use it; the patch's tracer and
+stad's (its start a corner with one edge, in hash order) are gone. The patch tests and
+`gen-1.map` are the same; stad's outlines start at another corner, so simplifying and squaring
+move them a little (about half fit the cells better, half worse; the median by 1 cm).
 - 10 exports nobody outside teig used are gone (`feature-p`, `map-header`, `parse-map`,
   `*paint-order*` and the like).
 - Checks: teig's tests (72, 2 new on `join-maps`), `gen-1.map` unchanged.

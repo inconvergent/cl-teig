@@ -6,7 +6,7 @@
   (:export
     #:*dirs* #:*n4* #:*n8* #:do-cells #:do-box #:near #:-perps #:on? #:bits
     #:cells-where #:cells-rect #:nearest #:cells-centre #:vote #:longest #:in-rect? #:sliver? #:grid-of
-    #:-runs #:axis-runs #:sweep-edges #:pieces #:largest-piece #:cell-pieces #:rects #:-largest-rect
+    #:-runs #:axis-runs #:sweep-edges #:pieces #:cell-loops #:largest-piece #:cell-pieces #:rects #:-largest-rect
     #:dist #:spread #:-dilate #:-erode #:open-grid #:ring-fill! #:absorb! #:grow-fronts! #:route
     #:-shuffle #:pick-top #:uv->xy #:frame2 #:edge0 #:axis-frame #:-strip #:-do-window #:-local
     #:*par* #:-num #:rf #:ri #:chance? #:weighted #:clamp #:fill-grower #:stamp-grower

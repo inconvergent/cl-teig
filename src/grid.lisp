@@ -85,6 +85,41 @@
         (incf n))))
   (values id n (nreverse sizes)))
 
+(defun cell-loops (x0 y0 x1 y1 in? &optional (at (lambda (a b) (cons (float a 1d0) (float b 1d0))))
+                   &aux (e (make-array (list (- x1 x0 -1) (- y1 y0 -1) 4) :element-type 'bit :initial-element 0)) loops cells)
+  "QQQ: (values loops cells): the loops (gmsh's) round the cells of the window (x0 y0 x1 y1) that
+(in? x y) holds for, traced on their edges with the cells on the left: outlines counter-clockwise,
+holes clockwise; where cells touch only at a corner a loop turns left, so they stay apart. a loop
+is (at a b) at each corner (a b) it turns at, the cell (a b)'s lower left, from the first of its
+corners in order, x outer; cells has a cell on each loop's left. moved from teig's patch.lisp and
+stad's outlines.lisp (2026-12-30)."
+  (labels ((in (x y) (and (<= x0 x) (< x x1) (<= y0 y) (< y y1) (funcall in? x y)))
+           (on? (a b d) (= 1 (aref e (- a x0) (- b y0) d)))
+           (put (a b d v) (setf (aref e (- a x0) (- b y0) d) v))
+           (trace-from (a b d0 &aux (a0 a) (b0 b) (d d0) corners) ; QQQ: each edge cleared as it goes
+             (loop do (put a b d 0)
+                      (destructuring-bind (da db) (nth d *dirs*) (incf a da) (incf b db))
+                      (let ((nd (find-if (lambda (k) (or (on? a b k) (and (= a a0) (= b b0) (= k d0))))
+                                         (list (mod (1+ d) 4) d (mod (+ d 3) 4)))))
+                        (unless (= nd d) (push (funcall at a b) corners))
+                        (setf d nd))
+                   until (and (= a a0) (= b b0) (= d d0)))
+             (gmsh:loop/make (nreverse corners))))
+    (loop for x from x0 below x1 ; QQQ: each side with no cell across, an edge from its first corner
+          do (loop for y from y0 below y1
+                   when (in x y)
+                     do (unless (in x (1- y)) (put x y 0 1))
+                        (unless (in (1+ x) y) (put (1+ x) y 1 1))
+                        (unless (in x (1+ y)) (put (1+ x) (1+ y) 2 1))
+                        (unless (in (1- x) y) (put x (1+ y) 3 1))))
+    (loop for a from x0 to x1
+          do (loop for b from y0 to y1
+                   do (dotimes (d 4)
+                        (when (on? a b d)
+                          (push (destructuring-bind (da db) (nth d *dirs*) (list (if (or (< da 0) (> db 0)) (1- a) a) (if (or (< da 0) (< db 0)) (1- b) b))) cells)
+                          (push (trace-from a b d) loops)))))
+    (values (nreverse loops) (nreverse cells))))
+
 (defun dist (nx ny src &key (border t) label
              &aux (d (make-array (list nx ny) :initial-element nil))
                   (near (and label (make-array (list nx ny) :initial-element nil)))

@@ -3,7 +3,7 @@
 
 (in-package #:teig-tests)
 
-(plan 17)
+(plan 18)
 
 (defun in-p (p) (lambda (i j) (= 1 (aref (teig:patch-in p) i j))))
 (defun cells (p test) (loop for i below (teig:patch-nx p) sum (loop for j below (teig:patch-ny p) count (funcall test i j))))
@@ -38,6 +38,9 @@
   (let ((stair (lambda (i j) (and (<= 5 i 14) (<= 5 j) (< j i))))) ; QQQ: a triangle of cells, its long side a stair
     (is (list (shape (teig:patch-loops p stair)) (shape (teig:patch-loops p stair :tol 0.6d0))) '(((20)) ((3)))
         "a stair's every corner, or within a cell of it its three"))
+  (multiple-value-bind (ls cs) (teig/grid:cell-loops 3 4 6 9 (constantly t))
+    (is (list (pts (first ls)) cs) '(((6d0 4d0) (6d0 9d0) (3d0 9d0) (3d0 4d0)) ((3 4)))
+        "loops in a window: cut by it, in the grid's frame from its first corner, a cell on the left"))
   (is (list (pts (teig:patch-line p (loop for i from 2 to 14 collect (list i 10))))
             (pts (teig:patch-line p (append (loop for j from 2 to 8 collect (list 2 j)) (loop for i from 3 to 9 collect (list i 8))))))
       (list (list (xy p 2 10) (xy p 14 10)) (list (xy p 2 2) (xy p 2 8) (xy p 9 8)))
