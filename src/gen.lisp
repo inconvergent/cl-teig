@@ -3,7 +3,7 @@
 ; src/enrich/ground.lisp), its rules data (*gen-params*, MASKS), and gives them back as a layer:
 ;   1. gates: the patch's, none :gate-apart or less from one before it
 ;   2. seeds: up to :buildings cells of :buildable, :bldg-spacing apart
-;   3. growth: each building a recipe of :footprints (its keys over the others while it grows): a
+;   3. growth: each building a row of :footprints (its keys over the others while it grows): a
 ;      stamp, one of its :shapes, laid round its seed and grown into from there a ring a step
 ;      (teig/grid's stamp-grower), all at once; none takes a cell :bldg-gap or less from another's
 ;   4. cleanup: closed by :slit, opened by :facade-d, its largest piece; under :bldg-min-cells dropped
@@ -16,7 +16,8 @@
 ;      kind of :zones
 ; the layer: the map's buildings mostly in the patch deleted; the patch an area of :base-surface;
 ; the plazas and the zones with a :surface areas; the paths roads (centre lines); the buildings
-; footprints with :h (:storeys of :storey-h), :roof and :recipe. the ground is flat.
+; footprints with :h (:storeys of :storey-h), :roof, :recipe (a house kind of campus's, which builds
+; it: :recipe, a row's over it) and :footprint (its row). the ground is flat.
 ;
 ; MASKS, sets of cells as data (campus/src/core/mask.lisp's language, with the patch's own terms),
 ; a number in them a number or a parameter's key:
@@ -41,7 +42,7 @@
     :footprints ((:row :weight 3 :shapes (:bar :l :t :z)) (:block :weight 1 :shapes (:plate)))
     :wing-d (18 24) :stamp-w (36 60) :stamp-d (26 44) :bar-len (36 70)
     :plate-w (24 40) :plate-d (20 32) :notches (0 2) :notch (4 8)
-    :storeys (3 5) :storey-h 3.2 :roof :flat
+    :storeys (3 5) :storey-h 3.2 :roof :flat :recipe :office
     :entrances (1 2) :entrance-w 3 :door-clear 8 :plaza-d (4 8) :plaza-grow (2 5)
     :path-w 5 :path-inset 3 :path-turn 12 :path-costs (:path 1 :plaza 1 :lawn 3) :busy-d 10 :busy-cost 4
     :zone-cells 900 :zone-min-cells 40
@@ -64,7 +65,7 @@ zone's kind); bldg, the building's number at a cell (-1 none); its gates, buildi
 ((:node (i j) :cells ...) ...), paths (routes) and zones ((kind surface cells) ...)."
   patch gone ground bldg gates bldgs plazas paths zones)
 
-(defstruct (bldg (:constructor -bldg (n at))) n at recipe params shape doors)
+(defstruct (bldg (:constructor -bldg (n at))) n at footprint params shape doors)
 
 ; MASKS -----------------------------------------------------------------------------------------
 
@@ -119,8 +120,8 @@ cell, -1 none, -2 several."
     (let ((box (let ((cs (loop for i below nx nconc (loop for j below ny when (= 1 (aref (patch-in p) i j)) collect (list i j)))))
                  (list (reduce #'min cs :key #'first) (reduce #'min cs :key #'second) (1+ (reduce #'max cs :key #'first)) (1+ (reduce #'max cs :key #'second))))))
       (dolist (b (gen-bldgs g))
-        (let ((recipe (weighted (par :footprints))) (n (bldg-n b)))
-          (setf (bldg-recipe b) (first recipe) (bldg-params b) (append (rest recipe) *params*))
+        (let ((row (weighted (par :footprints))) (n (bldg-n b)))
+          (setf (bldg-footprint b) (first row) (bldg-params b) (append (rest row) *params*))
           (let* ((*params* (bldg-params b)) (d (ri :wing-d)) (shape (rnd:rndget (par :shapes))))
             (setf (bldg-shape b) shape)
             (push (list b (stamp-grower shape d (bldg-at b) box (lambda (i j) (free? n i j)) (lambda (i j) (take! n i j)))) growers)))))
@@ -130,7 +131,7 @@ cell, -1 none, -2 several."
           do (setf growers (remove-if-not (lambda (gr) (let ((*params* (bldg-params (first gr)))) (funcall (second gr)))) (-shuffle growers))))))
 
 (defun -clean (&aux (g *gen*) (p (gen-patch g)) (nx (patch-nx p)) (ny (patch-ny p)))
-  "QQQ: each building in its recipe's parameters: its largest piece closed, opened, apart; dropped
+  "QQQ: each building in its row's parameters: its largest piece closed, opened, apart; dropped
 under :bldg-min-cells."
   (dolist (b (copy-list (gen-bldgs g)))
     (let* ((*params* (bldg-params b)) (n (bldg-n b)) (k 0)
@@ -248,7 +249,7 @@ cells are in the patch."
     (loop for b in (gen-bldgs g) for k from 1
           do (let* ((*params* (bldg-params b)) (st (ri :storeys)) (n (bldg-n b)))
                (emit :building :id (format nil "~a-b~d" id k) :h (-m (* st (par :storey-h))) :roof (par :roof) :storeys st
-                     :recipe (bldg-recipe b) :shape (bldg-shape b)
+                     :recipe (par :recipe) :footprint (bldg-footprint b) :shape (bldg-shape b)
                      :loops (first (loops-of (lambda (i j) (= (aref (gen-bldg g) i j) n)) (float (par :bldg-tol) 1d0))))))
     (layer :generated (nreverse out) :from (list :patch id :seed seed))))
 

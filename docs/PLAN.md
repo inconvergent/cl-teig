@@ -36,7 +36,7 @@ Written 2026-12-30. A copy is in `~/y/teig-plan-2026-12-30.md`.
   (:building :id "w413990963" :h 6.9)
   (:building :id "new-1" :h 13 :loops (...)))
  (:layer :generated :from (:patch "strip" :seed 3)
-  (:building :id "gen-1" :h 13 :roof :flat :recipe :row :loops (...))))
+  (:building :id "gen-1" :h 13 :roof :flat :recipe :office :footprint :row :loops (...))))
 ```
 
 - A feature is a keyword, then a plist. Values are keywords, strings, numbers and lists of them.
@@ -270,7 +270,32 @@ its checks and a suggested commit.
 
 **Step 3: campus builds from a teig map** (open question 6). A generated building's recipe key is
 built by campus (facades, interiors) in a stad site, and a campus world's ground can come from a
-map's features.
+map's features. The owner's choices (2026-12-30): campus builds a map's recipe buildings straight
+into stad's scene (stad depends on campus); their massing is the map's, exactly (campus's steps
+that change an outline are off for them: setbacks, overhangs, steps, cut corners, arcades,
+bridges); a recipe names one of campus's house kinds; in a stad site stad builds the ground,
+campus only the buildings, each on the lowest ground under it. The parts, each ending with its
+checks and a suggested commit:
+- 3a. teig: the recipe key. A generated building's `:footprint` is teig's row (`:row`, `:block`)
+  and its `:recipe` a campus house kind: the generator's `:recipe` (`:office`), a patch's key
+  over it. Checks: teig's tests (`gen-1.map` changes by the keys only); stad's reference unchanged.
+  Done 2026-12-30: a row of `:footprints` may set `:recipe` too. teig's 70 tests pass, `gen-1.map`
+  the same but the keys; stad reads no `:recipe` (it compiles clean, no case generates); the
+  suggestion maps `~/stad-suggestions/sentrum-g1..3.map` moved to the keys.
+- 3b. campus: a world from a map. A map's building with a recipe gets a world of its own: its
+  frame along its longest edge, a corner its origin, the map's cell (0.6 m: a generated building's
+  cells come back exactly); its footprint level 0's cells, its storeys and its house kind (an
+  unknown one an error), the outline steps off; the ground round it from the map's areas and
+  roads. The facts the map gives are marked made; campus's passes make the rest. `campus.lisp
+  map=FILE building=ID` builds one alone. Checks: campus's 41 cases unchanged; sentrum-g1's three
+  buildings built and rendered small.
+- 3c. campus: a world into another scene. `world->scene` can build into a given scene, through a
+  placement (an offset, a turn, a base height) at campus's three gmsh calls, and only the
+  buildings' builders. None by default. Checks: campus's cases unchanged.
+- 3d. stad: recipe buildings by campus. The tile's buildings with a `:recipe` are built by campus
+  (3b) into the tile's scene (3c), each on the lowest ground under it; stad's own massing leaves
+  them out; the OBJ and IFC exports carry them. A check case with sentrum-g1. Checks: stad's
+  other cases unchanged.
 
 ## Open questions
 
@@ -288,6 +313,7 @@ map's features.
 5. **Sheets.** When should sketch_read.py write the map form? In milestone 2's step 2 (2b): it
    prints an edits layer, which stad reads at build time.
 6. **campus worlds.** When does campus build from a teig map (a world's ground from map features)?
-   After milestone 1.
+   In milestone 2's step 3: a recipe building gets a world of its own, its ground from the map
+   round it; in a stad site campus builds only the building, into stad's scene.
 7. **The far and horizon vectors files.** Moved to the map form with the tile's (step 2, 2a), so the
    import can go.
