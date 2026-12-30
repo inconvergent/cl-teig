@@ -208,8 +208,15 @@ tested. Each step ends with its checks and a suggested commit, and waits for the
   Done 2026-12-30: campus's 41 cases the same as its reference; with teig's double-float draws put
   back, `gen-1.map` is the same, so only the single floats campus draws changed it, and it is
   remade once; teig's tests pass (2 new, on the draws).
-- After it, the steps teig copied (campus's stamp grower, doors, zones) can follow the same way,
-  one at a time, as the generator needs them.
+- 1d. The stamp grower: campus's shapes (`-wings`, now `-stamp-rects`), `-notches`,
+  `-fill-grower` and `-clamp` move to `teig/grid` (STAMPS) as `stamp-grower`, `fill-grower` and
+  `clamp`, and teig's copies go. `(stamp-grower shape d at box free? take!)` places in a box (campus:
+  the world, teig: the patch's cells); the caller draws the shape and `:wing-d` and keeps them.
+  campus's plot grower uses `fill-grower` and its wing grower `clamp`. Done 2026-12-30: campus's 41
+  cases the same as its reference, its definition checks the same; `gen-1.map` unchanged; teig's
+  tests pass.
+- After it, the other steps teig copied (campus's doors, zones) can follow the same way, one at a
+  time, as the generator needs them.
 
 **Step 2: the sites on the map form** (the decision on site data; open question 5).
 - The geodata tools write each site's `.map`; `sketch_read.py` writes edit layers.

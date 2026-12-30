@@ -490,6 +490,89 @@ longest run up y, then columns across x. key is asked once a cell."
             (decf r (funcall key x))))
         (first xs))))
 
+; STAMPS --------------------------------------------------------------------------------------
+; QQQ: a footprint grower: a shape of rectangles laid round a seed and grown into from there a ring
+; a step, so it gives way where another building is. a grower is a step thunk, true while it grows;
+; free? and take! are the host's tests and writes at (x y). a stamp's sizes are parameters' keys
+; (:stamp-w :stamp-d :bar-len :plate-w :plate-d :notches :notch :edge-clear), drawn by DRAWS.
+; moved from campus/src/map/footprints.lisp (2026-12-30), and teig's copy of it gone.
+
+(defun clamp (v lo hi) "QQQ: v in [lo hi], lo when hi is under it." (max lo (min v hi)))
+
+(defun -in? (rs x y) (some (lambda (r) (in-rect? r x y)) rs))
+
+(defun -notches (px py)
+  "QQQ: :notches rectangles against the sides of a plate px by py."
+  (loop repeat (ri :notches)
+        collect (let* ((w (ri :notch)) (d (ri :notch)) (side (rnd:rndget '(:x0 :x1 :y0 :y1)))
+                       (along (if (member side '(:y0 :y1)) (ri (list 0 (- px w))) (ri (list 0 (- py w))))))
+                  (ecase side
+                    (:y0 (list along 0 (+ along w) d))
+                    (:y1 (list along (- py d) (+ along w) py))
+                    (:x0 (list 0 along d (+ along w)))
+                    (:x1 (list (- px d) along px (+ along w)))))))
+
+(defun -stamp-rects (shape d &aux (w (ri :stamp-w)) (h (ri :stamp-d)))
+  "QQQ: (values plus minus): rectangles (x0 y0 x1 y1) of shape, its wings d (+-2) wide, and those
+cut from it, turned at random."
+  (flet ((d () (+ d (ri '(-2 2)))))
+    (multiple-value-bind (rs minus)
+        (ecase shape
+          (:bar (list (list 0 0 (ri :bar-len) (d))))
+          (:L (list (list 0 0 w (d)) (list 0 0 (d) h)))
+          (:T (let ((a (d)) (b (d)))
+                (list (list 0 (- h a) w h) (list (floor (- w b) 2) 0 (floor (+ w b) 2) h))))
+          (:U (let* ((a (d)) (b (d)) (c (d)) (w (max w (+ b c 16))))
+                (list (list 0 0 w a) (list 0 0 b h) (list (- w c) 0 w h))))
+          (:H (let* ((a (d)) (b (d)) (c (d)) (w (max w (+ a b 16))))
+                (list (list 0 0 a h) (list (- w b) 0 w h) (list 0 (floor (- h c) 2) w (floor (+ h c) 2)))))
+          (:ring (let* ((a (d)) (b (d)) (c (d)) (e (d)) (w (max w (+ b c 20))) (h (max h (+ a e 20))))
+                   (list (list 0 0 w a) (list 0 (- h e) w h) (list 0 0 b h) (list (- w c) 0 w h))))
+          (:Z (let* ((a (d)) (b (d)) (c (d)) (x (ri (list (floor w 4) (- w c (floor w 4))))))
+                (list (list 0 0 (+ x c) a) (list x (- h b) w h) (list x 0 (+ x c) h))))
+          (:plate (let ((px (ri :plate-w)) (py (ri :plate-d)))
+                    (values (list (list 0 0 px py)) (-notches px py)))))
+      (let ((swap (chance? 0.5)) (fx (chance? 0.5)) (fy (chance? 0.5))
+            (mx (reduce #'max rs :key #'third)) (my (reduce #'max rs :key #'fourth)))
+        (flet ((turn (rs) (loop for (x0 y0 x1 y1) in rs
+                                collect (let ((r (list (if fx (- mx x1) x0) (if fy (- my y1) y0) (if fx (- mx x0) x1) (if fy (- my y0) y1))))
+                                          (if swap (list (second r) (first r) (fourth r) (third r)) r)))))
+          (values (turn rs) (turn minus)))))))
+
+(defun fill-grower (ox oy mx my in? sx sy free? take! &aux (want (make-hash-table :test #'equal)) wants front)
+  "QQQ: a grower over (ox + x, oy + y) where (in? x y), x below mx, y below my, from the free cell
+nearest (sx sy)."
+  (dotimes (x mx)
+    (dotimes (y my)
+      (when (funcall in? x y)
+        (setf (gethash (list (+ ox x) (+ oy y)) want) t)
+        (push (list (+ ox x) (+ oy y)) wants))))
+  ; QQQ: of equals, the first, x outer
+  (let ((start (first (stable-sort (loop for c in (reverse wants) when (funcall free? (first c) (second c)) collect c) #'<
+                                   :key (lambda (c) (+ (abs (- (first c) sx)) (abs (- (second c) sy))))))))
+    (when start
+      (funcall take! (first start) (second start))
+      (remhash start want)
+      (setf front (list start))))
+  (lambda ()
+    (setf front (loop for (x y) in front
+                      nconc (loop for (dx dy) in *n4*
+                                  for c = (list (+ x dx) (+ y dy))
+                                  when (gethash c want)
+                                    do (remhash c want)
+                                    and when (funcall free? (first c) (second c))
+                                          collect c and do (funcall take! (first c) (second c)))))
+    front))
+
+(defun stamp-grower (shape d at box free? take! &aux (ec (-key :edge-clear)))
+  "QQQ: a grower of shape (:bar :L :T :U :H :ring :Z :plate), its wings d wide, laid round at (x y)
+in box (x0 y0 x1 y1), :edge-clear in from its sides. the caller draws shape and d, and keeps them."
+  (multiple-value-bind (plus minus) (-stamp-rects shape d)
+    (destructuring-bind ((sx sy) (x0 y0 x1 y1)) (list at box)
+      (let* ((mx (reduce #'max plus :key #'third)) (my (reduce #'max plus :key #'fourth))
+             (ox (clamp (- sx (floor mx 2)) (+ x0 ec) (- x1 ec mx))) (oy (clamp (- sy (floor my 2)) (+ y0 ec) (- y1 ec my))))
+        (fill-grower ox oy mx my (lambda (x y) (and (-in? plus x y) (not (-in? minus x y)))) sx sy free? take!)))))
+
 ; MASKS ---------------------------------------------------------------------------------------
 ; QQQ: a mask is a set of cells written as data, evaluated into a bit grid. the ops that combine
 ; masks are the same for every host, so they are here: a host evaluates t, nil, a mask's name and
