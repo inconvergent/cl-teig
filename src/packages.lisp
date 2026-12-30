@@ -9,7 +9,8 @@
     #:*loops-keys* #:*line-keys* #:read-map #:parse-map #:write-map #:resolve
     #:import-vectors #:import-corrections
     #:*paint-order* #:patch #:patch-p #:patch-feature #:patch-cell #:patch-nx #:patch-ny #:patch-in
-    #:patch-at #:patch-gates #:patch-xy #:patch-ij #:patch-loops #:patch-line)
+    #:patch-at #:patch-gates #:patch-xy #:patch-ij #:patch-loops #:patch-line
+    #:*gen-params* #:generate)
   (:documentation "QQQ: a map form in lisp data (areas, roads, footprints, trees, patches in
 layers), the vector operations on it, and generators that work inside a patch and give back map
 features: docs/PLAN.md."))

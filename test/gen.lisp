@@ -1,0 +1,62 @@
+;;;; QQQ: the generator (gen.lisp, grid.lisp) on a made-up patch: 72 by 30 m, a road ending in it at
+;;;; each end, a building just outside it and one in it. seed 1's layer is a reference:
+;;;; test/data/gen-1.map.
+
+(in-package #:teig-tests)
+
+(defparameter *gen-fs*
+  (list (teig:feature :road :id "r1" :surface :asphalt :w 4 :line '(-10 15 8 15))
+        (teig:feature :road :id "r2" :surface :paving :w 3 :line '(60 45 60 22))
+        (teig:feature :building :id "out" :loops '((76 4 86 4 86 14 76 14)))
+        (teig:feature :building :id "in" :loops '((30 10 36 10 36 16 30 16)))))
+(defparameter *gen-patch* (teig:feature :patch :id "p" :loops '((0 0 72 0 72 30 0 30))))
+
+(defun gen-text (l) (with-output-to-string (s) (teig:write-map (teig:tmap (list l) :origin '(0 0)) s)))
+(defun bits (m) (loop for k below (array-total-size m) count (= 1 (row-major-aref m k))))
+
+(plan 17)
+
+(multiple-value-bind (l g) (teig:generate *gen-patch* *gen-fs* :seed 1)
+  (let* ((p (teig::gen-patch g)) (bl (teig::gen-bldg g)) (nx (teig:patch-nx p)) (ny (teig:patch-ny p))
+         (fs (teig:layer-features l))
+         (cells (lambda (test) (loop for i below nx nconc (loop for j below ny when (funcall test i j) collect (list i j)))))
+         (b-cells (mapcar (lambda (b) (funcall cells (lambda (i j) (= (aref bl i j) (teig::bldg-n b))))) (teig::gen-bldgs g)))
+         (on-path (let ((h (make-hash-table :test #'equal))) (dolist (r (teig::gen-paths g) h) (dolist (c r) (setf (gethash c h) t))))))
+    (is (list (teig:layer-name l) (teig:layer-props l)) '(:generated (:from (:patch "p" :seed 1))) "a generated layer, from its patch and seed")
+    (is (mapcar #'teig:ft-id (subseq fs 0 2)) '("in" "p-ground") "the map's building in the patch deleted, then the patch's ground")
+    (is (remove-duplicates (mapcar #'teig:ft-type fs) :from-end t) '(:delete :area :road :building) "deletes, areas, paths as roads, buildings")
+    (is (length (remove-duplicates (remove nil (mapcar #'teig:ft-id fs)) :test #'string=)) (length fs) "each feature its own id")
+    (ok (every (lambda (f) (every (lambda (lp) (loop for k from 0 below (length lp) by 2 always (and (<= 0 (aref lp k) 72) (<= 0 (aref lp (1+ k)) 30))))
+                                  (teig:ft-get f :loops)))
+               (remove :building fs :key #'teig:ft-type :test-not #'eq))
+        "the buildings in the patch")
+    (ok (every (lambda (f) (and (realp (teig:ft-get f :h)) (teig:ft-get f :recipe) (eq (teig:ft-get f :roof) :flat))) (remove :building fs :key #'teig:ft-type :test-not #'eq))
+        "each building a height, a roof and a recipe")
+    (ok (loop for (a . more) on b-cells always (loop for b in more always (loop for c in a always (loop for d in b always (> (teig::near c d) 14)))))
+        "the buildings more than :bldg-gap apart")
+    (let ((out (funcall cells (lambda (i j) (let ((f (aref (teig:patch-at p) i j))) (and f (equal (teig:ft-id f) "out")))))))
+      (ok (and out (loop for a in b-cells always (loop for c in a always (loop for d in out always (> (teig::near c d) 14)))))
+          "and from the map's building outside"))
+    (multiple-value-bind (ids) (teig::-pieces nx ny (lambda (i j) (or (member (aref (teig::gen-ground g) i j) '(:path :plaza))
+                                                                    (find (list i j) (teig::gen-gates g) :key (lambda (gt) (getf gt :cell)) :test #'equal))))
+      (ok (and (teig::gen-gates g) (teig::gen-plazas g)
+               (every (lambda (pl) (let ((k (apply #'aref ids (getf pl :node))))
+                                     (and (gethash (getf pl :node) on-path) (some (lambda (gt) (eql k (apply #'aref ids (getf gt :cell)))) (teig::gen-gates g)))))
+                      (teig::gen-plazas g)))
+          "every plaza on a path to a gate"))
+    (let ((teig::*gen* g) (teig::*params* teig:*gen-params*))
+      (is (bits (teig::mask '(:inset 6))) (* (- 120 12) (- 50 12)) ":inset")
+      (is (bits (teig::mask '(:map :building))) (length (funcall cells (lambda (i j) (let ((f (aref (teig:patch-at p) i j))) (and f (equal (teig:ft-id f) "out"))))))
+          ":map, the replaced building not")
+      (is (bits (teig::mask '(:or (:far (:gate) 5) (:near (:gate) 4)))) (* nx ny) ":far r the rest of :near r - 1")
+      (is (bits (teig::mask '(:and (:in) (:not :buildable) :buildable))) 0 ":and, :not, a named mask"))
+    (is (gen-text l) (uiop:read-file-string (asdf:system-relative-pathname :teig "test/data/gen-1.map")) "seed 1's layer as it was")
+    (is (gen-text (teig:generate *gen-patch* *gen-fs* :seed 1)) (gen-text l) "the same seed, the same layer")
+    (isnt (gen-text (teig:generate *gen-patch* *gen-fs* :seed 2)) (gen-text l) "another seed, another")))
+
+(let ((r (teig::route 5 5 '((0 0)) (lambda (i j) (and (= i 4) (= j 4))) (constantly 1) 10)))
+  (is (list (length r) (first r) (car (last r)) (loop for (a b c) on r while c count (/= (- (first b) (first a)) (- (first c) (first b)))))
+      '(9 (0 0) (4 4) 1)
+      "route: across an open grid, one turn"))
+
+(finalize)

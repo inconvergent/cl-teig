@@ -9,7 +9,7 @@
   :encoding :utf-8
   :pathname "src/"
   :in-order-to ((asdf:test-op (asdf:test-op #:teig/tests)))
-  :components ((:file "packages") (:file "form") (:file "io") (:file "resolve") (:file "import") (:file "patch")))
+  :components ((:file "packages") (:file "form") (:file "io") (:file "resolve") (:file "import") (:file "patch") (:file "grid") (:file "gen")))
 
 (asdf:defsystem #:teig/tests
   :depends-on (#:teig #:prove)

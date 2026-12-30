@@ -118,25 +118,59 @@ a tests system, the `~/common-lisp/teig` link. The owner runs `git init`.
 - Tests: `test/patch.lisp` on a square (cells, frame, what is round it, gates, loops with a hole,
   pieces at a corner, a stair, routes) and on an L turned 30 degrees (its frame, its 174 cells, its
   loop the L again) and one given a :dir.
-- Check at full size: sentrum-edit's clear-6 (the cleared-lots strip, 4750 m2, 5 corners) as a patch
-  over nannestad's map (803 features): a 235 by 100 grid in 0.03 s, 13210 cells in it (4756 m2).
+- Check at full size: sentrum-edit's clear-6 (the cleared-lots strip, 4756 m2, 5 corners) as a patch
+  over nannestad's map (803 features): a 235 by 100 grid in 0.03 s, 13219 cells in it (4759 m2; corrected in stage 4,
+  the first run read the ring as single floats, 0.3 m off).
   The three old buildings in it, traced back from their cells, are within 1.3% of their area; the
   patch traced back is 30 corners, and 5 within a cell. Gates: 6, but the road along the strip's
   top edge (r163) crosses it 3 times, and r230 clips a corner (2 gates 1.5 m apart). Stage 4 picks
   from them.
 
-**Stage 4: a first generator, in the cleared-lots strip.**
-- A small part of campus's map logic, copied with a "from campus/src/…" note, as campus did from
-  office, and changed to work on a patch's grid:
-  - building seeds and growth (the stamp and plot growers);
-  - routes between the gates (roads, paths);
-  - plazas at doors;
-  - lawn zones.
-- Its rules as data, a subset of campus's mask language over the patch's grid.
-- Its output as a generated layer: footprints with h, roof and recipe; areas (park, plaza, parking);
-  roads.
-- stad builds these with what its corrections already do: new buildings, clears with a ground, roads.
-- Check: a seed's output is a reference. Render the strip next to suggestions a–c.
+**Stage 4: a first generator, in the cleared-lots strip.** Done 2026-12-30.
+- `src/grid.lisp`: campus's grid tools, copied (from campus/src/core/grid.lisp): grow and erode bit
+  grids, steps to the nearest cell out of a set, cells spread apart, fronts grown at once, the
+  cheapest route (dial's buckets; its arrays not kept), draws from `*random-state*`.
+- `src/gen.lisp` (GENERATORS and MASKS at its top): `teig:generate` grows buildings and ground in a
+  patch by campus's steps, cut down, each with a "from campus/src/..." note:
+  - gates: the patch's, none 40 cells or less from one before it;
+  - seeds on `:buildable`; the stamp grower (campus's shapes: bar, L, T, Z, plate...), every building
+    at once, `:bldg-gap` apart; the cleanup (close, open, largest piece, too small dropped);
+  - doors: those nearest a gate (campus's: near a core), with 8 cells of lawn before them; a plaza
+    before each;
+  - paths: each plaza joined to the gates or a path before it, nearest first (campus's net is its
+    roads; here the map's roads come in at the gates), `:path-w` wide, kept off the map's roads
+    (`:busy` costs more);
+  - lawn zones (campus's, without its fields), each a kind of `:zones`; one with a `:surface` (a
+    square's paving) is an area.
+- Its rules are data: `teig:*gen-params*` (a plist, in cells), the patch feature's keys over them and
+  the caller's over those; masks a subset of campus's language over the patch's grid (`:in :inset
+  :map :ground :bldg :other :gate`, `:and :or :not :near :far :erode :open :close :largest
+  :chance`); a recipe of `:footprints` puts its keys over the rest while its building grows. Draws
+  from the seed alone (`sb-ext:seed-random-state`).
+- Its layer `(:layer :generated :from (:patch id :seed s) ...)`: deletes of the map's buildings half
+  or more in the patch; the patch an area (`:base-surface`, meadow); plazas and zones with a surface
+  areas; paths roads (centre lines, out to the patch's edge at a gate); buildings with `:h`
+  (`:storeys` of `:storey-h`), `:roof`, `:storeys`, `:recipe` (the `:footprints` row) and `:shape`.
+  Areas and paths within `:tol` (0.6 m) of their cells, buildings their cells' corners.
+- Not in: the plot grower (a patch has no plots; campus's come from its districts); car roads and
+  parking lots (a zone kind with `:surface :asphalt` is a parking area); trees; heights (flat).
+- stad: an edit layer's `:area` is a clear with its ground (`src/corrections.lisp`, 5 lines), so a
+  map file with a generated layer builds with `corrections=`.
+- Tests: `test/gen.lisp` (17), on a made-up patch (72 by 30 m, a road ending in it at each end, a
+  building outside it and one in it): the layer's form, its buildings in the patch and apart (and
+  from the map's), every plaza on a path to a gate, masks, a route, the same seed the same layer,
+  seed 1's the reference `test/data/gen-1.map`.
+- Check in the strip: sentrum-edit's clear-6 as the patch over nannestad's map with sentrum-a's
+  edits but the strip's (clear-6, 8, 9, 10, new-2 to 4, 9 trees, 4 roads), so the generator sees a's
+  L and roads round it: a 235 by 100 grid, 4 gates of 6 kept. Seeds 1, 2, 3, 0.05 to 0.1 s each: 3,
+  2 and 4 buildings (T, plate, T; Z, plate; T, Z, Z, bar), 9.6 to 16 m. Each written as
+  `~/stad-suggestions/sentrum-g<seed>.map` (a's edits outside the strip, then the generated layer)
+  and rendered as a to c were (`sentrum-g<seed>-plan.png`; side by side: `sentrum-abc-g123.png`).
+  stad builds them as a sheet's edits: new buildings, clears with a ground, roads.
+- Found on the way: joining the gates to each other ran a path along the strip's west edge beside
+  the footway just outside it; the map's roads join the gates already, so the plazas join them.
+  Next to a to c the strips are plainer: no trees, no square between the buildings, paths only to
+  the doors.
 
 ## Open questions
 

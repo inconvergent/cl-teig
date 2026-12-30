@@ -14,7 +14,9 @@ stad and campus build and render it; teig depends on gmsh and veq only.
   `form.lisp` (the map form, features, layers, maps), `io.lisp` (reading and writing),
   `resolve.lisp` (layers applied in order), `import.lisp` (stad's vectors file and correction
   lines read into the form), `patch.lisp` (a patch's grid: what is in and round it, its gates, and
-  cells back to loops and lines).
+  cells back to loops and lines), `grid.lisp` (campus's grid tools: grow, erode, spread, route),
+  `gen.lisp` (a generator in a patch: its rules as data, campus's steps, its layer).
 - `test/`: a file per part, and in `data/` small inputs: `small.map` (the form), `small.txt` (a
-  vectors file) and `small.cor` (a sheet's corrections).
+  vectors file) and `small.cor` (a sheet's corrections); and `gen-1.map`, the generator's seed 1
+  on its test patch, a reference.
 - `docs/PLAN.md`: what teig is for, the owner's decisions, the milestones and the open questions.
