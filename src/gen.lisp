@@ -16,8 +16,8 @@
 ; the plazas and the zones with a :surface areas; the paths roads (centre lines); the buildings
 ; footprints with :h (:storeys of :storey-h), :roof and :recipe. the ground is flat.
 ;
-; MASKS, sets of cells as data (a subset of campus/src/core/mask.lisp's), a number in them a number
-; or a parameter's key:
+; MASKS, sets of cells as data (campus/src/core/mask.lisp's language, with the patch's own terms),
+; a number in them a number or a parameter's key:
 ;   t, nil, a name             every cell, none, the mask the :masks parameter names so
 ;   (:in) (:inset r)           the patch's cells; those r or more in from its edge
 ;   (:map type ...)            the map's features of the types at the cell, but those it replaces
@@ -25,7 +25,9 @@
 ;   (:bldg n) (:other n)       building n's cells, another's
 ;   (:gate)                    the gates' cells
 ;   (:and m ...) (:or m ...) (:not m) (:near m r) (:far m r) (:erode m r) (:open m r) (:close m r)
-;   (:largest m) (:chance p)   as campus's: near r or less (chebyshev), far r or more
+;   (:largest m) (:enclosed m) (:chance p)
+;                              the ops that combine masks, teig/grid's (*mask-ops*, as campus's):
+;                              near r or less (chebyshev), far r or more
 (in-package #:teig)
 
 (defparameter *gen-params*
@@ -61,6 +63,18 @@ zone's kind); bldg, the building's number at a cell (-1 none); its gates, buildi
 
 (defstruct (bldg (:constructor -bldg (n at))) n at recipe params shape doors)
 
+; DRAWS, from *random-state* as teig/grid's are -------------------------------------------------
+
+(defun -ri (v) "QQQ: v, or drawn from [lo hi] when it is a list (lo hi), lo when hi is under it." (if (consp v) (+ (first v) (random (max 1 (1+ (- (second v) (first v)))))) v))
+(defun -chance? (p) (< (random 1d0) p))
+(defun -pick (xs) (nth (random (length xs)) xs))
+(defun -clamp (v lo hi) "QQQ: v in [lo hi], lo when hi is under it." (max lo (min v hi)))
+
+(defun -weighted (rows)
+  "QQQ: one of rows (name . plist), drawn by their :weight (1 without)."
+  (let ((r (random (float (reduce #'+ rows :key (lambda (row) (getf (rest row) :weight 1))) 1d0))))
+    (or (find-if (lambda (row) (minusp (decf r (getf (rest row) :weight 1)))) rows) (car (last rows)))))
+
 ; MASKS -----------------------------------------------------------------------------------------
 
 (defun on? (m i j) (= 1 (sbit m i j)))
@@ -75,6 +89,7 @@ zone's kind); bldg, the building's number at a cell (-1 none); its gates, buildi
     (cond ((eq form t) (of (constantly t)))
           ((null form) (of (constantly nil)))
           ((keywordp form) (mask (second (or (assoc form (par :masks)) (error "teig: no mask ~s" form)))))
+          ((assoc (first form) *mask-ops*) (mask-op (first form) (rest form) nx ny #'sub #'num))
           (t (destructuring-bind (op &rest a) form
                (ecase op
                  (:in (of (lambda (i j) (= 1 (aref (patch-in p) i j)))))
@@ -83,20 +98,7 @@ zone's kind); bldg, the building's number at a cell (-1 none); its gates, buildi
                  (:ground (of (lambda (i j) (member (aref (gen-ground g) i j) a))))
                  (:bldg (of (lambda (i j) (= (aref (gen-bldg g) i j) (first a)))))
                  (:other (of (lambda (i j) (let ((b (aref (gen-bldg g) i j))) (and (>= b 0) (/= b (first a)))))))
-                 (:gate (let ((cs (mapcar (lambda (gt) (getf gt :cell)) (gen-gates g)))) (of (lambda (i j) (member (list i j) cs :test #'equal)))))
-                 (:and (if a (reduce #'bit-and (mapcar #'sub a)) (sub t)))
-                 (:or (if a (reduce #'bit-ior (mapcar #'sub a)) (sub nil)))
-                 (:not (bit-not (sub (first a))))
-                 (:near (-dilate (sub (first a)) (num (second a))))
-                 (:far (bit-not (-dilate (sub (first a)) (1- (ceiling (num (second a)))))))
-                 (:erode (-erode (sub (first a)) (num (second a))))
-                 (:open (let ((r (num (second a)))) (-dilate (-erode (sub (first a)) r) r)))
-                 (:close (let ((r (num (second a)))) (-erode (-dilate (sub (first a)) r) r)))
-                 (:largest (let ((m (sub (first a))))
-                             (multiple-value-bind (ids n) (-pieces nx ny (lambda (i j) (on? m i j)))
-                               (let* ((s (-sizes ids n)) (big (and (plusp n) (position (reduce #'max s) s))))
-                                 (of (lambda (i j) (and big (eql (aref ids i j) big))))))))
-                 (:chance (let ((q (num (first a)))) (of (lambda (i j) (declare (ignore i j)) (-chance? q)))))))))))
+                 (:gate (let ((cs (mapcar (lambda (gt) (getf gt :cell)) (gen-gates g)))) (of (lambda (i j) (member (list i j) cs :test #'equal)))))))))))
 
 ; 2-4. SEEDS, GROWTH, CLEANUP -------------------------------------------------------------------
 
@@ -146,7 +148,7 @@ random (campus's)."
                                           (if swap (list (second r) (first r) (fourth r) (third r)) r)))))
           (values (turn rs) (turn minus)))))))
 
-(defun -in? (rs i j) (some (lambda (r) (destructuring-bind (i0 j0 i1 j1) r (and (<= i0 i) (< i i1) (<= j0 j) (< j j1)))) rs))
+(defun -in? (rs i j) (some (lambda (r) (in-rect? r i j)) rs))
 
 (defun -fill-grower (ox oy mx my in? sx sy free? take! &aux (want (make-hash-table :test #'equal)) wants front)
   "QQQ: a step thunk growing over (ox + i, oy + j) where (in? i j), from the free cell nearest (sx
@@ -250,7 +252,7 @@ under :bldg-min-cells."
     (loop repeat (-ri (par :entrances))
           for pool = (remove-if (lambda (c) (some (lambda (tk) (< (near (getf (second c) :at) tk) (* 4 w))) taken)) cands)
           while pool
-          collect (let ((door (second (-pick-top pool)))) (push (getf door :at) taken) door))))
+          collect (let ((door (second (pick-top pool)))) (push (getf door :at) taken) door))))
 
 (defun -plazas (&aux (g *gen*) (gr (gen-ground g)))
   "QQQ: a plaza before each door, its node the cell mid its far edge, where a path ends."
@@ -302,10 +304,10 @@ first plaza."
                     (zone (make-array (list nx ny) :element-type 'fixnum :initial-element -1)))
   "QQQ: the lawn the paths leave as zones (campus's step/zones, its fields not)."
   (flet ((lawn? (i j) (and (array-in-bounds-p gr i j) (eq (aref gr i j) :lawn))))
-    (multiple-value-bind (ids n) (-pieces nx ny #'lawn?)
-      (let* ((sizes (-sizes ids n)) (lo (par :zone-min-cells))
+    (multiple-value-bind (ids n sizes) (pieces nx ny #'lawn?)
+      (let* ((sizes (coerce sizes 'vector)) (lo (par :zone-min-cells))
              (seeds (remove-if (lambda (c) (< (aref sizes (aref ids (first c) (second c))) lo))
-                               (spread (dist nx ny #'lawn?) 2 (isqrt (par :zone-cells)))))
+                               (spread (dist nx ny #'lawn? :border nil) 2 (isqrt (par :zone-cells)))))
              (firsts (make-array n :initial-element nil)))
         ; QQQ: a piece big enough without a seed: its first cell
         (do-cells (i j nx ny) (let ((k (aref ids i j))) (when (and k (null (aref firsts k))) (setf (aref firsts k) (list i j)))))

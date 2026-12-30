@@ -131,31 +131,12 @@ resolved map's) of the types in order put in it, the later over the earlier."
 
 ; BACK TO VECTORS -------------------------------------------------------------------------------
 
-(defun -pieces (nx ny in?)
-  "QQQ: (values ids n): the 4-connected pieces of the cells (in? i j) holds for, n of them: ids a
-grid of their numbers (nil off them), in the order of their first cells, i outer."
-  (let ((ids (make-array (list nx ny) :initial-element nil)) (n 0))
-    (dotimes (i nx (values ids n))
-      (dotimes (j ny)
-        (when (and (null (aref ids i j)) (funcall in? i j))
-          (setf (aref ids i j) n)
-          (loop with q = (list (list i j))
-                while q
-                do (destructuring-bind (a b) (pop q)
-                     (loop for (da db) in '((1 0) (-1 0) (0 1) (0 -1))
-                           for x = (+ a da) for y = (+ b db)
-                           when (and (array-in-bounds-p ids x y) (null (aref ids x y)) (funcall in? x y))
-                             do (setf (aref ids x y) n) (push (list x y) q))))
-          (incf n))))))
-
-(defparameter *steps* #((1 0) (0 1) (-1 0) (0 -1)) "QQQ: the four directions, each the one before turned left.")
-
 (defun -trace (e i j d0)
   "QQQ: the loop of the corners where the edges e turn (a bit for each corner and step, each cleared
 as it goes), from corner i j along step d0, turning left where it can."
   (let ((a i) (b j) (d d0) (corners nil))
     (loop do (setf (aref e a b d) 0)
-             (destructuring-bind (da db) (aref *steps* d) (incf a da) (incf b db))
+             (destructuring-bind (da db) (nth d *dirs*) (incf a da) (incf b db))
              (let ((nd (find-if (lambda (k) (or (= 1 (aref e a b k)) (and (= a i) (= b j) (= k d0))))
                                 (list (mod (1+ d) 4) d (mod (+ d 3) 4)))))
                (unless (= nd d) (push (cons (float a 1d0) (float b 1d0)) corners))
@@ -165,10 +146,10 @@ as it goes), from corner i j along step d0, turning left where it can."
 
 (defun patch-loops (p in? &key (tol 0d0))
   "QQQ: the cells of the patch p that (in? i j) holds for as loops in the map's frame: for each of
-their 4-connected pieces (in -pieces' order) its outline (counter-clockwise), then its holes
+their 4-connected pieces (in pieces' order, teig/grid's) its outline (counter-clockwise), then its holes
 (clockwise). traced on the cells' edges, turning left where cells touch only at a corner (pieces
 that do stay apart), each loop its corners, or those douglas-peucker keeps within tol (m)."
-  (multiple-value-bind (ids n) (-pieces (patch-nx p) (patch-ny p) in?)
+  (multiple-value-bind (ids n) (pieces (patch-nx p) (patch-ny p) in?)
     (let* ((nx (patch-nx p)) (ny (patch-ny p)) (pieces (make-array n :initial-element nil))
            (e (make-array (list (1+ nx) (1+ ny) 4) :element-type 'bit :initial-element 0)))
       (flet ((in (i j) (and (< -1 i nx) (< -1 j ny) (aref ids i j))))
@@ -186,7 +167,7 @@ that do stay apart), each loop its corners, or those douglas-peucker keeps withi
               (let* ((lp (-trace e i j d))
                      (lp (if (plusp tol) (gmsh:loop/pick lp (gmsh:loop/simplify lp (/ tol (patch-cell p)))) lp))
                      (lp (-dvec (loop for q below (veq:d2$num lp) nconc (multiple-value-list (veq:mvc #'-to-map p (veq:d2$ lp q)))) 3 "a loop"))
-                     (k (destructuring-bind (da db) (aref *steps* d) ; QQQ: the piece on the first edge's left
+                     (k (destructuring-bind (da db) (nth d *dirs*) ; QQQ: the piece on the first edge's left
                           (aref ids (if (or (< da 0) (> db 0)) (1- i) i) (if (or (< da 0) (< db 0)) (1- j) j)))))
                 (if (plusp (gmsh:loop/area lp))
                     (push lp (aref pieces k)) ; QQQ: its outline first, then its holes

@@ -11,11 +11,12 @@ stad and campus build and render it; teig depends on gmsh and veq only.
 ```
 
 - `teig.asd`: the system and its tests. `src/`: its files, each one's top says how its part works:
-  `form.lisp` (the map form, features, layers, maps), `io.lisp` (reading and writing),
-  `resolve.lisp` (layers applied in order), `import.lisp` (stad's vectors file and correction
-  lines read into the form), `patch.lisp` (a patch's grid: what is in and round it, its gates, and
-  cells back to loops and lines), `grid.lisp` (campus's grid tools: grow, erode, spread, route),
-  `gen.lisp` (a generator in a patch: its rules as data, campus's steps, its layer).
+  `grid.lisp` (the package `teig/grid`: the grid tools teig's generators and campus share, moved
+  here from campus: grow, erode, pieces, spread, route), `form.lisp` (the map form, features,
+  layers, maps), `io.lisp` (reading and writing), `resolve.lisp` (layers applied in order),
+  `import.lisp` (stad's vectors file and correction lines read into the form), `patch.lisp` (a
+  patch's grid: what is in and round it, its gates, and cells back to loops and lines), `gen.lisp`
+  (a generator in a patch: its rules as data, campus's steps, its layer).
 - `test/`: a file per part, and in `data/` small inputs: `small.map` (the form), `small.txt` (a
   vectors file) and `small.cor` (a sheet's corrections); and `gen-1.map`, the generator's seed 1
   on its test patch, a reference.

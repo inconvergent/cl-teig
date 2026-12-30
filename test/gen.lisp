@@ -14,7 +14,7 @@
 (defun gen-text (l) (with-output-to-string (s) (teig:write-map (teig:tmap (list l) :origin '(0 0)) s)))
 (defun bits (m) (loop for k below (array-total-size m) count (= 1 (row-major-aref m k))))
 
-(plan 17)
+(plan 19)
 
 (multiple-value-bind (l g) (teig:generate *gen-patch* *gen-fs* :seed 1)
   (let* ((p (teig::gen-patch g)) (bl (teig::gen-bldg g)) (nx (teig:patch-nx p)) (ny (teig:patch-ny p))
@@ -37,7 +37,7 @@
     (let ((out (funcall cells (lambda (i j) (let ((f (aref (teig:patch-at p) i j))) (and f (equal (teig:ft-id f) "out")))))))
       (ok (and out (loop for a in b-cells always (loop for c in a always (loop for d in out always (> (teig::near c d) 14)))))
           "and from the map's building outside"))
-    (multiple-value-bind (ids) (teig::-pieces nx ny (lambda (i j) (or (member (aref (teig::gen-ground g) i j) '(:path :plaza))
+    (multiple-value-bind (ids) (teig/grid:pieces nx ny (lambda (i j) (or (member (aref (teig::gen-ground g) i j) '(:path :plaza))
                                                                     (find (list i j) (teig::gen-gates g) :key (lambda (gt) (getf gt :cell)) :test #'equal))))
       (ok (and (teig::gen-gates g) (teig::gen-plazas g)
                (every (lambda (pl) (let ((k (apply #'aref ids (getf pl :node))))
@@ -58,5 +58,11 @@
   (is (list (length r) (first r) (car (last r)) (loop for (a b c) on r while c count (/= (- (first b) (first a)) (- (first c) (first b)))))
       '(9 (0 0) (4 4) 1)
       "route: across an open grid, one turn"))
+
+(let ((ring (make-array '(5 5) :element-type 'bit :initial-element 0)))
+  (loop for i from 1 to 3 do (loop for j from 1 to 3 unless (= i j 2) do (setf (sbit ring i j) 1)))
+  (labels ((ev (f) (if (eq f :ring) ring (teig/grid:mask-op (first f) (rest f) 5 5 #'ev #'identity))))
+    (is (bits (ev '(:enclosed (:not :ring)))) 1 "mask-op: :enclosed, the hole in a ring")
+    (ok (handler-case (progn (ev '(:near :ring)) nil) (error () t)) "mask-op: an op short of args is refused")))
 
 (finalize)

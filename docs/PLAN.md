@@ -172,6 +172,49 @@ a tests system, the `~/common-lisp/teig` link. The owner runs `git init`.
   Next to a to c the strips are plainer: no trees, no square between the buildings, paths only to
   the doors.
 
+## Milestone 2: stad, campus and teig together
+
+The order is the owner's (2026-12-30), chosen for code quality and for the work after it. The
+steps come first, before the generator gets more features: each feature it wants next (trees from
+campus's spots, squares from its largest rect, plots) would otherwise be one more copy of campus's
+code, and two mask languages would drift. The old formats can wait: their import is exact and
+tested. Each step ends with its checks and a suggested commit, and waits for the owner.
+
+**Step 1: one grid core** (open question 3). Done 2026-12-30.
+- 1a. campus's grid tools (`campus/src/core/grid.lisp`, every one: none reads a world) move to
+  teig as the package `teig/grid` (`src/grid.lisp`). campus depends on teig, and campus.core uses
+  `teig/grid` and exports its names as before, so no other campus file changes. teig's copies go
+  (`dist`, `spread`, `route`, `-pieces`, `-shuffle`, `-pick-top`, `*steps*`). Draws come from veq's
+  `rnd`, as campus's do; both draw from `*random-state*`.
+  Checks: campus's check suite gives the same results as at its last commit; teig's tests pass.
+  `gen-1.map` is remade once, as rnd's shuffle draws in another order.
+  Done: campus's 41 cases the same as at its last commit and as its reference; with teig's old
+  shuffle put back, `gen-1.map` is the same (so only the shuffle changed it); teig's tests pass.
+- 1b. Masks: one evaluator in teig for the ops that combine masks (`:and :or :not :near :far
+  :erode :open :close :largest :chance`), each host giving its own terms (campus its kinds,
+  regions and levels; teig's generator `:map :ground :bldg :gate`). Only if it fits campus's terms
+  (defterms, help, checks) cleanly; otherwise both stay, with the ops named alike.
+  Done: it fits as campus's `*term-generic*` does. `teig/grid` has `*mask-ops*` (the 11 ops as
+  campus's `*terms*` rows: op, args with types `:mask` and `:num`, doc) and `mask-op` (their grid,
+  given the host's sub-form and number functions; args counted from the specs). campus's `-mask`
+  sends them there and its `-mask-term` keeps its 15 terms; `term-ops` gives `:cell` both, so a
+  world's masks are checked and `help terms` prints them as before. teig's generator keeps its 7
+  terms and gains `:enclosed`. Checks: campus's 41 cases and its definition checks the same;
+  teig's tests pass (2 new, on `mask-op`), `gen-1.map` unchanged.
+- After it, the steps teig copied (campus's stamp grower, doors, zones) can follow the same way,
+  one at a time, as the generator needs them.
+
+**Step 2: the sites on the map form** (the decision on site data; open question 5).
+- The geodata tools write each site's `.map`; `sketch_read.py` writes edit layers.
+- stad reads only map files and builds from teig's features: its own footprint and correction
+  structs made from them go.
+- The import (OLD FORMATS) converts the files once, then goes.
+- Checks: stad's check reference unchanged.
+
+**Step 3: campus builds from a teig map** (open question 6). A generated building's recipe key is
+built by campus (facades, interiors) in a stad site, and a campus world's ground can come from a
+map's features.
+
 ## Open questions
 
 1. **Edits: layers or one merged map?** Layers, as suggested (stage 1).
@@ -179,8 +222,8 @@ a tests system, the `~/common-lisp/teig` link. The owner runs `git init`.
    matches a road by its ends. Can nannestad_vectors.py keep NVDB's and OSM's own ids? Until it
    can: the file order (`r1`, `r2`, ...), as the sheet does. Stage 2's import turns an unroad into
    a delete of the road with those ends (done).
-3. **campus's code: copy or share?** Suggested: copy for milestone 1. Once the patch versions work,
-   campus may move to teig's.
+3. **campus's code: copy or share?** Copied for milestone 1. Shared from milestone 2 (step 1): the
+   code lives in teig and campus uses it.
 4. **Heights in a patch.** Flat in milestone 1. Later the host passes a height function (stad's DTM,
    campus's height field), so teig needs no rasters of its own.
 5. **Sheets.** When should sketch_read.py write the map form? It can stay on correction lines until
