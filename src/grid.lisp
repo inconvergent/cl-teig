@@ -573,6 +573,47 @@ in box (x0 y0 x1 y1), :edge-clear in from its sides. the caller draws shape and 
              (ox (clamp (- sx (floor mx 2)) (+ x0 ec) (- x1 ec mx))) (oy (clamp (- sy (floor my 2)) (+ y0 ec) (- y1 ec my))))
         (fill-grower ox oy mx my (lambda (x y) (and (-in? plus x y) (not (-in? minus x y)))) sx sy free? take!)))))
 
+; DOORS ---------------------------------------------------------------------------------------
+; QQQ: a door is (:at (x y) :out (dx dy) :w w :deep d ...): (x y) its building's cell mid door,
+; (dx dy) the way out, w cells wide, its building's cells d deep behind it. the host says which
+; cells are the building's (own?), which a door may open onto (out?), and how good a door's cell
+; is (score, the least the best). moved from campus/src/map/doors.lisp (2026-12-30), and teig's
+; copy gone.
+
+(defun door-strip (door)
+  "QQQ: (values at lo hi): (at i k) the cell i across door, k out (0 the facade cell, < 0 inside)."
+  (destructuring-bind (&key at out w &allow-other-keys) door
+    (values (-strip (first at) (second at) (first out) (second out)) (- (floor w 2)) (- w (floor w 2)))))
+
+(defun door-cands (win own? out? score w &key (deep 1) (clear 1) &aux cands)
+  "QQQ: ((score door clear?) ...), in window win's order: every door w wide at an own? cell, own?
+deep in and out? one out across its width; clear? when out? clear out across it."
+  (-do-window (x y win)
+    (when (funcall own? x y)
+      (loop for (dx dy) in *n4*
+            for door = (list :at (list x y) :out (list dx dy) :w w :deep deep)
+            when (funcall out? (+ x dx) (+ y dy))
+              do (multiple-value-bind (at lo hi) (door-strip door)
+                   (when (loop for i from lo below hi
+                               always (and (apply out? (funcall at i 1))
+                                           (loop for k downfrom 0 above (- deep) always (apply own? (funcall at i k)))))
+                     (push (list (funcall score x y) door
+                                 (loop for i from lo below hi always (loop for k from 1 to clear always (apply out? (funcall at i k)))))
+                           cands))))))
+  (nreverse cands))
+
+(defun pick-doors (cands n &aux taken)
+  "QQQ: up to n of the doors in cands ((score door ...) ...), each one of the three least scores
+(pick-top) of those 4 of its widths or more from the doors before it."
+  (loop repeat n
+        for pool = (remove-if (lambda (c) (destructuring-bind (&key at w &allow-other-keys) (second c)
+                                            (some (lambda (tk) (< (near at tk) (* 4 w))) taken)))
+                              cands)
+        while pool
+        collect (let ((door (second (pick-top (stable-sort (copy-list pool) #'< :key #'first)))))
+                  (push (getf door :at) taken)
+                  door)))
+
 ; MASKS ---------------------------------------------------------------------------------------
 ; QQQ: a mask is a set of cells written as data, evaluated into a bit grid. the ops that combine
 ; masks are the same for every host, so they are here: a host evaluates t, nil, a mask's name and

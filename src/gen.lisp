@@ -7,7 +7,8 @@
 ;      stamp, one of its :shapes, laid round its seed and grown into from there a ring a step
 ;      (teig/grid's stamp-grower), all at once; none takes a cell :bldg-gap or less from another's
 ;   4. cleanup: closed by :slit, opened by :facade-d, its largest piece; under :bldg-min-cells dropped
-;   5. doors: :entrances a building, :entrance-w wide, those nearest a gate first; a plaza before each
+;   5. doors: :entrances a building, :entrance-w wide, :door-clear lawn before them, those nearest
+;      a gate first (teig/grid's DOORS); a plaza before each
 ;   6. paths: each plaza joined to the gates (the map's roads come in there) or a path before it, the
 ;      nearest first, on :walkable, :path-w wide, a step :busy-cost more on :busy (by the map's
 ;      roads, so a path does not run beside one)
@@ -143,38 +144,22 @@ under :bldg-min-cells."
 
 ; 5. DOORS AND PLAZAS ---------------------------------------------------------------------------
 
-(defun -door-strip (door)
-  "QQQ: (values at lo hi): (at i k) the cell i across the door, k out of it (0 the facade's cell)."
-  (destructuring-bind (&key at out w) door
-    (destructuring-bind ((x y) (dx dy)) (list at out)
-      (values (lambda (i k) (list (+ x (* i (abs dy)) (* k dx)) (+ y (* i (abs dx)) (* k dy)))) (- (floor w 2)) (- w (floor w 2))))))
-
-(defun -doors (b &aux (g *gen*) (gr (gen-ground g)) (n (bldg-n b)) (w (par :entrance-w)) cands taken)
-  "QQQ: up to :entrances doors, 4 widths apart, those nearest a gate first (campus's: near a core)."
+(defun -doors (b &aux (g *gen*) (gr (gen-ground g)) (n (bldg-n b)))
+  "QQQ: up to :entrances doors, :door-clear lawn before each, those nearest a gate first (campus's:
+near a core, a street front preferred)."
   (flet ((own? (i j) (and (array-in-bounds-p gr i j) (= (aref (gen-bldg g) i j) n)))
          (out? (i j) (and (array-in-bounds-p gr i j) (eq (aref gr i j) :lawn)))
          (far (i j) (loop for gt in (gen-gates g) minimize (destructuring-bind (a c) (getf gt :cell) (+ (expt (- i a) 2) (expt (- j c) 2))))))
-    (destructuring-bind (nx ny) (array-dimensions gr)
-      (do-cells (i j nx ny)
-        (when (own? i j)
-          (loop for (dx dy) in *n4*
-                for door = (list :at (list i j) :out (list dx dy) :w w)
-                do (multiple-value-bind (at lo hi) (-door-strip door)
-                     (when (loop for k from lo below hi
-                                 always (and (apply #'own? (funcall at k 0)) (loop for v from 1 to (par :door-clear) always (apply #'out? (funcall at k v)))))
-                       (push (list (far i j) door) cands)))))))
-    (setf cands (stable-sort (nreverse cands) #'< :key #'first))
-    (loop repeat (ri :entrances)
-          for pool = (remove-if (lambda (c) (some (lambda (tk) (< (near (getf (second c) :at) tk) (* 4 w))) taken)) cands)
-          while pool
-          collect (let ((door (second (pick-top pool)))) (push (getf door :at) taken) door))))
+    (pick-doors (remove-if-not #'third (door-cands (list 0 0 (array-dimension gr 0) (array-dimension gr 1)) #'own? #'out? #'far
+                                                   (par :entrance-w) :clear (par :door-clear)))
+                (ri :entrances))))
 
 (defun -plazas (&aux (g *gen*) (gr (gen-ground g)))
   "QQQ: a plaza before each door, its node the cell mid its far edge, where a path ends."
   (dolist (b (gen-bldgs g))
     (let ((*params* (bldg-params b)))
       (dolist (door (bldg-doors b))
-        (multiple-value-bind (at lo hi) (-door-strip door)
+        (multiple-value-bind (at lo hi) (door-strip door)
           (let* ((grow (ri :plaza-grow)) (d (ri :plaza-d))
                  (made (loop for v from 1 to d
                              nconc (loop for i from (- lo grow) below (+ hi grow)

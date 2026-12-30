@@ -215,8 +215,13 @@ tested. Each step ends with its checks and a suggested commit, and waits for the
   campus's plot grower uses `fill-grower` and its wing grower `clamp`. Done 2026-12-30: campus's 41
   cases the same as its reference, its definition checks the same; `gen-1.map` unchanged; teig's
   tests pass.
-- After it, the other steps teig copied (campus's doors, zones) can follow the same way, one at a
-  time, as the generator needs them.
+- 1e. Doors: campus's `door-strip`, its door scan and its pick move to `teig/grid` (DOORS) as
+  `door-strip`, `door-cands` (every door at a building's cell, the host's `own?`, `out?` and
+  score, each marked clear when `:door-clear` is out before it) and `pick-doors` (up to n, of the
+  three best, 4 widths apart), and teig's `-door-strip` and its own scan go. campus prefers clear
+  doors (a street front), teig takes only those. Done 2026-12-30: campus's 41 cases the same as its
+  reference, its definition checks the same; `gen-1.map` unchanged; teig's tests pass.
+- After it, the last step teig copied (campus's zones) can follow the same way.
 
 **Step 2: the sites on the map form** (the decision on site data; open question 5).
 - The geodata tools write each site's `.map`; `sketch_read.py` writes edit layers.
