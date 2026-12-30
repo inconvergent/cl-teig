@@ -1,8 +1,8 @@
 ; QQQ: GRIDS: the tools the automata share, teig's generators and campus's, and the ops that
 ; combine masks (MASKS). a grid is a 2d array indexed (x y), a cell the list (x y). moved from
 ; campus/src/core/grid.lisp (2026-12-30, PLAN.md milestone 2, step 1): campus.core uses this
-; package and exports its names again, so a change here is a change to campus too. draws are veq's
-; rnd, from *random-state*.
+; package and exports its names again, so a change here is a change to campus too. every draw is
+; from *random-state*, by veq's rnd or CL's random; a parameter's value is drawn by DRAWS.
 
 (in-package #:teig/grid)
 
@@ -453,6 +453,43 @@ longest run up y, then columns across x. key is asked once a cell."
 
 (defun -perps (d) "QQQ: the two directions square to d." (if (zerop (first d)) '((1 0) (-1 0)) '((0 1) (0 -1))))
 
+; DRAWS ---------------------------------------------------------------------------------------
+; QQQ: a parameter's value is drawn from: a number, a range (lo hi), inclusive, or (:one-of a ...).
+; each of them may be a parameter's key, read with *par*, the host's lookup (campus's par, teig's
+; generator's). moved from campus/src/core/params.lisp (2026-12-30).
+
+(defvar *par* (lambda (k) (error "draw: ~s is a parameter's key, and no host has bound *par*" k))
+  "QQQ: the function a draw reads a parameter's key with: the host's parameter lookup.")
+
+(defun -key (v) (if (keywordp v) (funcall *par* v) v))
+(defun -one-of? (rng) (and (consp rng) (eq (first rng) :one-of)))
+
+(defun rf (rng &aux (rng (-key rng)))
+  "QQQ: a random float in (lo hi) (lo when hi is no more), one of (:one-of ...), or the number rng."
+  (cond ((numberp rng) rng)
+        ((-one-of? rng) (-key (rnd:rndget (rest rng))))
+        (t (let ((lo (-key (first rng))) (hi (-key (second rng)))) (if (> hi lo) (+ lo (random (float (- hi lo)))) lo)))))
+
+(defun ri (rng &aux (rng (-key rng)))
+  "QQQ: a random integer in inclusive (lo hi), one of (:one-of ...), or the number rng; rf for non-integer ends."
+  (cond ((numberp rng) rng)
+        ((-one-of? rng) (-key (rnd:rndget (rest rng))))
+        (t (let ((lo (-key (first rng))) (hi (-key (second rng))))
+             (if (and (integerp lo) (integerp hi)) (+ lo (random (max 1 (1+ (- hi lo))))) (rf (list lo hi)))))))
+
+(defun chance? (p) "QQQ: true with chance p (a number or a parameter's key; nil is 0): one draw, always."
+  (< (random 1.0) (or (-key p) 0)))
+
+(defun weighted (xs &key (key (lambda (x) (getf (rest x) :weight 1))))
+  "QQQ: one of xs, drawn by (key x); the first when they all weigh 0, nil for none."
+  (let ((total (reduce #'+ xs :key key)))
+    (if (plusp total)
+        (let ((r (random (float total))))
+          (dolist (x xs (car (last xs)))
+            (when (< r (funcall key x)) (return x))
+            (decf r (funcall key x))))
+        (first xs))))
+
 ; MASKS ---------------------------------------------------------------------------------------
 ; QQQ: a mask is a set of cells written as data, evaluated into a bit grid. the ops that combine
 ; masks are the same for every host, so they are here: a host evaluates t, nil, a mask's name and
@@ -506,4 +543,4 @@ a mask in it, the host's, and (num x) a number's value (x a number or the host's
                              (setf (aref edge (aref ids x y)) t)))
                          (of (lambda (x y) (and (aref ids x y) (not (aref edge (aref ids x y))))))))))
         ; QQQ: one draw a cell, x outer, single floats (campus's chance?)
-        (:chance (let ((p (num (first args)))) (of (lambda (x y) (declare (ignore x y)) (< (random 1.0) (or p 0))))))))))
+        (:chance (let ((p (num (first args)))) (of (lambda (x y) (declare (ignore x y)) (chance? p)))))))))

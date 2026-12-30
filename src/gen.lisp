@@ -46,7 +46,8 @@
     :zones ((:park :weight 4) (:square :weight 1 :surface :paving :when (:near (:ground :bldg) 16)))
     :base-surface :meadow :plaza-surface :paving :path-surface :paving :tol 0.6 :bldg-tol 0)
   "QQQ: a generator's parameters (GENERATORS): in cells but :storey-h, :tol and :bldg-tol (m: the
-areas' and paths', the buildings' douglas-peucker); a list (lo hi) is drawn from.")
+areas' and paths', the buildings' douglas-peucker); a range (lo hi) or (:one-of a ...) is drawn
+from (teig/grid's DRAWS).")
 
 (defvar *params* nil "QQQ: the parameters a generator reads (par): a plist, the first of a key counts.")
 (defvar *gen* nil "QQQ: the generator's state its masks read.")
@@ -62,18 +63,6 @@ zone's kind); bldg, the building's number at a cell (-1 none); its gates, buildi
   patch gone ground bldg gates bldgs plazas paths zones)
 
 (defstruct (bldg (:constructor -bldg (n at))) n at recipe params shape doors)
-
-; DRAWS, from *random-state* as teig/grid's are -------------------------------------------------
-
-(defun -ri (v) "QQQ: v, or drawn from [lo hi] when it is a list (lo hi), lo when hi is under it." (if (consp v) (+ (first v) (random (max 1 (1+ (- (second v) (first v)))))) v))
-(defun -chance? (p) (< (random 1d0) p))
-(defun -pick (xs) (nth (random (length xs)) xs))
-(defun -clamp (v lo hi) "QQQ: v in [lo hi], lo when hi is under it." (max lo (min v hi)))
-
-(defun -weighted (rows)
-  "QQQ: one of rows (name . plist), drawn by their :weight (1 without)."
-  (let ((r (random (float (reduce #'+ rows :key (lambda (row) (getf (rest row) :weight 1))) 1d0))))
-    (or (find-if (lambda (row) (minusp (decf r (getf (rest row) :weight 1)))) rows) (car (last rows)))))
 
 ; MASKS -----------------------------------------------------------------------------------------
 
@@ -102,7 +91,7 @@ zone's kind); bldg, the building's number at a cell (-1 none); its gates, buildi
 
 ; 2-4. SEEDS, GROWTH, CLEANUP -------------------------------------------------------------------
 
-(defun -seeds (ok &aux (p (gen-patch *gen*)) (n (-ri (par :buildings))) (sp (par :bldg-spacing)) seeds)
+(defun -seeds (ok &aux (p (gen-patch *gen*)) (n (ri :buildings)) (sp (par :bldg-spacing)) seeds)
   (loop repeat (par :seed-tries)
         while (< (length seeds) n)
         do (let ((i (random (patch-nx p))) (j (random (patch-ny p))))
@@ -112,22 +101,22 @@ zone's kind); bldg, the building's number at a cell (-1 none); its gates, buildi
 
 (defun -notches (px py)
   "QQQ: :notches rectangles against the sides of a plate px by py (campus's)."
-  (loop repeat (-ri (par :notches))
-        collect (let* ((w (-ri (par :notch))) (d (-ri (par :notch))) (side (-pick '(:x0 :x1 :y0 :y1)))
-                       (along (if (member side '(:y0 :y1)) (-ri (list 0 (- px w))) (-ri (list 0 (- py w))))))
+  (loop repeat (ri :notches)
+        collect (let* ((w (ri :notch)) (d (ri :notch)) (side (rnd:rndget '(:x0 :x1 :y0 :y1)))
+                       (along (if (member side '(:y0 :y1)) (ri (list 0 (- px w))) (ri (list 0 (- py w))))))
                   (ecase side
                     (:y0 (list along 0 (+ along w) d))
                     (:y1 (list along (- py d) (+ along w) py))
                     (:x0 (list 0 along d (+ along w)))
                     (:x1 (list (- px d) along px (+ along w)))))))
 
-(defun -wings (shape d &aux (w (-ri (par :stamp-w))) (h (-ri (par :stamp-d))))
+(defun -wings (shape d &aux (w (ri :stamp-w)) (h (ri :stamp-d)))
   "QQQ: (values plus minus): rectangles (i0 j0 i1 j1) of shape and those cut from it, turned at
 random (campus's)."
-  (flet ((d () (+ d (-ri '(-2 2)))))
+  (flet ((d () (+ d (ri '(-2 2)))))
     (multiple-value-bind (rs minus)
         (ecase shape
-          (:bar (list (list 0 0 (-ri (par :bar-len)) (d))))
+          (:bar (list (list 0 0 (ri :bar-len) (d))))
           (:L (list (list 0 0 w (d)) (list 0 0 (d) h)))
           (:T (let ((a (d)) (b (d)))
                 (list (list 0 (- h a) w h) (list (floor (- w b) 2) 0 (floor (+ w b) 2) h))))
@@ -137,11 +126,11 @@ random (campus's)."
                 (list (list 0 0 a h) (list (- w b) 0 w h) (list 0 (floor (- h c) 2) w (floor (+ h c) 2)))))
           (:ring (let* ((a (d)) (b (d)) (c (d)) (e (d)) (w (max w (+ b c 20))) (h (max h (+ a e 20))))
                    (list (list 0 0 w a) (list 0 (- h e) w h) (list 0 0 b h) (list (- w c) 0 w h))))
-          (:Z (let* ((a (d)) (b (d)) (c (d)) (x (-ri (list (floor w 4) (- w c (floor w 4))))))
+          (:Z (let* ((a (d)) (b (d)) (c (d)) (x (ri (list (floor w 4) (- w c (floor w 4))))))
                 (list (list 0 0 (+ x c) a) (list x (- h b) w h) (list x 0 (+ x c) h))))
-          (:plate (let ((px (-ri (par :plate-w))) (py (-ri (par :plate-d))))
+          (:plate (let ((px (ri :plate-w)) (py (ri :plate-d)))
                     (values (list (list 0 0 px py)) (-notches px py)))))
-      (let ((swap (-chance? 0.5)) (fx (-chance? 0.5)) (fy (-chance? 0.5))
+      (let ((swap (chance? 0.5)) (fx (chance? 0.5)) (fy (chance? 0.5))
             (mx (reduce #'max rs :key #'third)) (my (reduce #'max rs :key #'fourth)))
         (flet ((turn (rs) (loop for (x0 y0 x1 y1) in rs
                                 collect (let ((r (list (if fx (- mx x1) x0) (if fy (- my y1) y0) (if fx (- mx x0) x1) (if fy (- my y0) y1))))
@@ -175,7 +164,9 @@ sy), a ring a step; true while it grows (campus's)."
                                           collect c and do (funcall take! (first c) (second c)))))
     front))
 
-(defun -stamp-grower (b box free? take! &aux (d (-ri (par :wing-d))) (shape (-pick (par :shapes))) (ec (par :edge-clear)))
+(defun -clamp (v lo hi) "QQQ: v in [lo hi], lo when hi is under it." (max lo (min v hi)))
+
+(defun -stamp-grower (b box free? take! &aux (d (ri :wing-d)) (shape (rnd:rndget (par :shapes))) (ec (par :edge-clear)))
   "QQQ: shape laid round the seed in box (the patch's cells, i0 j0 i1 j1), grown into a ring a step
 so it gives way where another building is (campus's)."
   (setf (bldg-shape b) shape)
@@ -203,7 +194,7 @@ cell, -1 none, -2 several."
     (let ((box (let ((cs (loop for i below nx nconc (loop for j below ny when (= 1 (aref (patch-in p) i j)) collect (list i j)))))
                  (list (reduce #'min cs :key #'first) (reduce #'min cs :key #'second) (1+ (reduce #'max cs :key #'first)) (1+ (reduce #'max cs :key #'second))))))
       (dolist (b (gen-bldgs g))
-        (let ((recipe (-weighted (par :footprints))) (n (bldg-n b)))
+        (let ((recipe (weighted (par :footprints))) (n (bldg-n b)))
           (setf (bldg-recipe b) (first recipe) (bldg-params b) (append (rest recipe) *params*))
           (let ((*params* (bldg-params b)))
             (push (list b (-stamp-grower b box (lambda (i j) (free? n i j)) (lambda (i j) (take! n i j)))) growers)))))
@@ -249,7 +240,7 @@ under :bldg-min-cells."
                                  always (and (apply #'own? (funcall at k 0)) (loop for v from 1 to (par :door-clear) always (apply #'out? (funcall at k v)))))
                        (push (list (far i j) door) cands)))))))
     (setf cands (stable-sort (nreverse cands) #'< :key #'first))
-    (loop repeat (-ri (par :entrances))
+    (loop repeat (ri :entrances)
           for pool = (remove-if (lambda (c) (some (lambda (tk) (< (near (getf (second c) :at) tk) (* 4 w))) taken)) cands)
           while pool
           collect (let ((door (second (pick-top pool)))) (push (getf door :at) taken) door))))
@@ -260,7 +251,7 @@ under :bldg-min-cells."
     (let ((*params* (bldg-params b)))
       (dolist (door (bldg-doors b))
         (multiple-value-bind (at lo hi) (-door-strip door)
-          (let* ((grow (-ri (par :plaza-grow))) (d (-ri (par :plaza-d)))
+          (let* ((grow (ri :plaza-grow)) (d (ri :plaza-d))
                  (made (loop for v from 1 to d
                              nconc (loop for i from (- lo grow) below (+ hi grow)
                                          for (x y) = (funcall at i v)
@@ -318,7 +309,7 @@ first plaza."
                       (lambda (a b) (and (lawn? a b) (< (aref zone a b) 0)))
                       (lambda (k a b) (setf (aref zone a b) k)))
         (let* ((rows (par :zones)) (ms (mapcar (lambda (r) (let ((m (getf (rest r) :when))) (and m (mask m)))) rows))
-               (kinds (loop for (i j) in seeds collect (-weighted (or (loop for r in rows for m in ms when (or (null m) (on? m i j)) collect r) rows))))
+               (kinds (loop for (i j) in seeds collect (weighted (or (loop for r in rows for m in ms when (or (null m) (on? m i j)) collect r) rows))))
                (cells (make-array (length seeds) :initial-element nil)))
           (do-cells (i j nx ny) (let ((z (aref zone i j))) (when (>= z 0) (push (list i j) (aref cells z)) (setf (aref gr i j) (first (nth z kinds))))))
           (setf (gen-zones g) (loop for k in kinds for z from 0 collect (list (first k) (getf (rest k) :surface) (nreverse (aref cells z))))))))))
@@ -359,7 +350,7 @@ cells are in the patch."
     (loop for r in (gen-paths g) for k from 1
           do (emit :road :id (format nil "~a-w~d" id k) :surface (par :path-surface) :kind :path :w (-m (* (par :path-w) (patch-cell p))) :line (line r)))
     (loop for b in (gen-bldgs g) for k from 1
-          do (let* ((*params* (bldg-params b)) (st (-ri (par :storeys))) (n (bldg-n b)))
+          do (let* ((*params* (bldg-params b)) (st (ri :storeys)) (n (bldg-n b)))
                (emit :building :id (format nil "~a-b~d" id k) :h (-m (* st (par :storey-h))) :roof (par :roof) :storeys st
                      :recipe (bldg-recipe b) :shape (bldg-shape b)
                      :loops (first (loops-of (lambda (i j) (= (aref (gen-bldg g) i j) n)) (float (par :bldg-tol) 1d0))))))
@@ -369,7 +360,7 @@ cells are in the patch."
   "QQQ: (values layer state): the layer (:generated, from (:patch id :seed seed)) a generator grows
 in the patch feature f over features, a resolved map's (GENERATORS): its parameters params, then
 f's keys, then *gen-params*; its draws from seed alone."
-  (let* ((*params* (append params (ft-props f) *gen-params*))
+  (let* ((*params* (append params (ft-props f) *gen-params*)) (*par* #'par)
          (*random-state* (sb-ext:seed-random-state seed))
          (p (patch f features))
          (*gen* (-gen-of p)) (g *gen*))

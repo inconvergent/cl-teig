@@ -14,7 +14,7 @@
 (defun gen-text (l) (with-output-to-string (s) (teig:write-map (teig:tmap (list l) :origin '(0 0)) s)))
 (defun bits (m) (loop for k below (array-total-size m) count (= 1 (row-major-aref m k))))
 
-(plan 19)
+(plan 21)
 
 (multiple-value-bind (l g) (teig:generate *gen-patch* *gen-fs* :seed 1)
   (let* ((p (teig::gen-patch g)) (bl (teig::gen-bldg g)) (nx (teig:patch-nx p)) (ny (teig:patch-ny p))
@@ -64,5 +64,10 @@
   (labels ((ev (f) (if (eq f :ring) ring (teig/grid:mask-op (first f) (rest f) 5 5 #'ev #'identity))))
     (is (bits (ev '(:enclosed (:not :ring)))) 1 "mask-op: :enclosed, the hole in a ring")
     (ok (handler-case (progn (ev '(:near :ring)) nil) (error () t)) "mask-op: an op short of args is refused")))
+
+(let ((teig/grid:*par* (lambda (k) (ecase k (:n 3)))))
+  (is (list (teig/grid:ri :n) (teig/grid:ri '(:one-of :n)) (teig/grid:ri '(:n :n))) '(3 3 3) "draws: a key read with *par*, alone, in :one-of, in a range")
+  (is (mapcar (lambda (xs) (first (teig/grid:weighted xs))) '(((:a :weight 0) (:b)) ((:a :weight 0) (:b :weight 0)))) '(:b :a)
+      "weighted: never a 0 weight, the first when all weigh 0"))
 
 (finalize)

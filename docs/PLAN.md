@@ -201,6 +201,13 @@ tested. Each step ends with its checks and a suggested commit, and waits for the
   world's masks are checked and `help terms` prints them as before. teig's generator keeps its 7
   terms and gains `:enclosed`. Checks: campus's 41 cases and its definition checks the same;
   teig's tests pass (2 new, on `mask-op`), `gen-1.map` unchanged.
+- 1c. Draws: campus's `ri`, `rf`, `chance?` and `weighted` move to `teig/grid` (DRAWS), and
+  teig's copies go (`-ri`, `-chance?`, `-pick`, `-weighted`). A key in a draw is read with
+  `*par*`, the host's parameter lookup: campus sets it to its `par`, teig's `generate` binds it to
+  its own, so `(ri :storeys)` reads as campus's does, and teig's parameters may be `(:one-of ...)`.
+  Done 2026-12-30: campus's 41 cases the same as its reference; with teig's double-float draws put
+  back, `gen-1.map` is the same, so only the single floats campus draws changed it, and it is
+  remade once; teig's tests pass (2 new, on the draws).
 - After it, the steps teig copied (campus's stamp grower, doors, zones) can follow the same way,
   one at a time, as the generator needs them.
 
