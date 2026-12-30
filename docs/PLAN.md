@@ -229,7 +229,7 @@ tested. Each step ends with its checks and a suggested commit, and waits for the
   same as its reference, its definition checks the same; `gen-1.map` unchanged; teig's tests pass.
   Step 1 is done with it.
 
-**Step 2: the sites on the map form.** The owner's choices (2026-12-30): the Python tools write
+**Step 2: the sites on the map form.** Done 2026-12-30. The owner's choices (2026-12-30): the Python tools write
 the form themselves; a sheet is read at build time into an edits layer; stad applies the edits
 with teig's `resolve`; the far and horizon files move too, so the import goes. Each part ends with
 its checks and a suggested commit.
@@ -262,7 +262,11 @@ its checks and a suggested commit.
   (its roof over its last outline). Checks: c1 the same; nannestad's sheet and sentrum-b built at crop 400 by this and by the last
   commit give the same OBJ, IFC and building csv; stad's reference unchanged.
 - 2d. The import goes: teig's `src/import.lisp` and its tests, stad's paths to the old formats.
-  Checks: teig's tests pass; stad's reference unchanged.
+  Checks: teig's tests pass; stad's reference unchanged. Done 2026-12-30: `src/import.lisp`,
+  `test/import.lisp` and its data (`small.txt`, `small.cor`) gone; stad reads only map files
+  (`vectors=`, `corrections=`: a map file, or a sheet) and its `-origin` and `read-map` went.
+  teig's 70 tests pass (the import's 18 gone); teig, campus and stad compile clean; stad's 8
+  cases the same. Step 2 is done with it.
 
 **Step 3: campus builds from a teig map** (open question 6). A generated building's recipe key is
 built by campus (facades, interiors) in a stad site, and a campus world's ground can come from a

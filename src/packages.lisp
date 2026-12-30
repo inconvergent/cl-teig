@@ -23,7 +23,6 @@ campus.core uses it and exports its names again."))
     #:layer #:layer-p #:layer-name #:layer-props #:layer-features
     #:tmap #:tmap-p #:map-header #:map-layers #:map-get
     #:*loops-keys* #:*line-keys* #:read-map #:parse-map #:write-map #:resolve
-    #:import-vectors #:import-corrections
     #:*paint-order* #:patch #:patch-p #:patch-feature #:patch-cell #:patch-nx #:patch-ny #:patch-in
     #:patch-at #:patch-gates #:patch-xy #:patch-ij #:patch-loops #:patch-line
     #:*gen-params* #:generate)
