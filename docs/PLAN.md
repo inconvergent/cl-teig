@@ -289,6 +289,16 @@ checks and a suggested commit:
   roads. The facts the map gives are marked made; campus's passes make the rest. `campus.lisp
   map=FILE building=ID` builds one alone. Checks: campus's 41 cases unchanged; sentrum-g1's three
   buildings built and rendered small.
+  Done 2026-12-30: campus's `src/map/from-map.lisp` (`world/of-map`, `step/map-ground`) and
+  `*map-passes*` (view.lisp): the world is the building's patch (teig's, `:edge-clear` cells
+  round it), level 0 its cells; its storeys the map's, `ftf` its `:h` over them, the ground floor
+  as tall; `*map-keys*` turn off moves, arcades, colonnades, corners, round ends, facade stairs
+  and a level's cleanup; the map's areas and roads (by `:kind`, else surface) are `:map` ground
+  regions painted after `step/ground` in place of the gates and roads, other buildings plinths.
+  `map=` takes a.map,b.map, resolved as one map. Campus's 41 cases the same, a new case `map`
+  (`gen-1.map`'s p-b1); sentrum-g1..3's nine buildings come back cell for cell (the cells the
+  loop's area, the same corners, within 1.3 cm: the map's cm); g1's three rendered. Open: campus
+  picks its doors, not the generator's, so teig's plazas may face a wall.
 - 3c. campus: a world into another scene. `world->scene` can build into a given scene, through a
   placement (an offset, a turn, a base height) at campus's three gmsh calls, and only the
   buildings' builders. None by default. Checks: campus's cases unchanged.
