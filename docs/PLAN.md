@@ -70,26 +70,60 @@ a tests system, the `~/common-lisp/teig` link. The owner runs `git init`.
   script, reads in 4 ms, writes in 3 ms and gives the same text. The form is a little smaller
   than the vectors file (155 KB against 165 KB).
 
-**Stage 2: stad's nannestad inputs through it.**
-- Import the vectors file and the correction lines (as sketch_read.py writes them) into the map
-  form. The old-format readers move into teig, so stad can drop them later.
-- stad gets `vectors=` and `corrections=` on a map file, and loads it through teig.
-- Check: `check/run.sh` and `check/cmp.sh check/reference` give 0 different, with the same site
-  read from the map form.
-- The far and horizon vectors files stay as they are for now.
+**Stage 2: stad's nannestad inputs through it.** Done 2026-12-30.
+- `src/import.lisp` (OLD FORMATS at its top): `teig:import-vectors` reads a vectors file (all of
+  them: the tile's, the far and horizon ones, every site's) into a map, one layer `:map`;
+  `teig:import-corrections` reads a sheet's correction lines into an edits layer. Numbers are read
+  exactly and moved into the map's frame (279570.55 less 278700 is 870.55), so a file and its map
+  form give the same doubles. Kinds and surfaces become keywords, ids and names stay strings.
+- The corrections' words become map features: `new` a building with a new id, `part` a building
+  with `:of`, `unroad` the delete of the base map's road with those ends (rK), a road's `ground=`
+  its `:surface`, `line ridge|down` its building's `:ridge` or `:down`; the sheet's `# warning:`
+  lines are warned of.
+- stad reads every vectors file through teig, and a map file (`.map`) for `vectors=` and
+  `corrections=` (a map file's layers are then its edits). Its own text readers are gone; its
+  structs (footprints, roads, areas, covers, corrections) are made from the features, so the
+  rest of stad is as it was. Roads keep their ids, so an unroad is a delete by id.
+- Tests: `test/import.lisp` on `test/data/small.txt` and `small.cor`.
+- Check, every stad case through teig:
+  - read with the old rounding (E as a double, less the origin), `check/cmp.sh check/reference`
+    gives 0 different: the import and stad's structs from the features are what stad had;
+  - read exactly, every case but `sketch` changes a little: a road edge on a cell's boundary now
+    falls on it, not off it by the doubles' error near 280 km (6e-11 m). n1: lawn +4, asphalt -3,
+    leaf -1 of 4.2 million faces; one building's label point 0.2 m over. The reference wants
+    these runs' txt files if exact is kept;
+  - nannestad's vectors file and the test sheet's corrections written as map files, n1 n2 n3 and
+    c1 read from them are the same as from the files.
+- Found on the way: jernbanetorget has an OSM relation of 11 outlines (r9311179), a line each
+  with one id; resolving made it one footprint. The import joins them into one feature, and stad
+  makes a footprint an outline again (by the rings' turn).
+- The far and horizon vectors files stay as they are (read through the import too).
 
-**Stage 3: patches.**
-- A patch feature: its loops, its frame (the long edge's direction, or one it is given), and its
-  cell size (0.6 m, campus's).
-- The patch's grid:
-  - a cell grid in the patch's frame;
-  - the mask of cells inside the patch;
-  - the gates where the map's roads and paths cross its edge;
-  - what is around it (footprints, roads, areas) as cells with their kinds.
-- Back to vectors:
-  - cell regions to polygons, traced on cell edges and simplified with `gmsh:loop/simplify`;
-  - routes to centre lines.
-- Tests on a square and on a rotated, non-rectangular patch.
+**Stage 3: patches.** Done 2026-12-30.
+- `src/patch.lisp` (PATCHES at its top). A patch is a feature: `(:patch :id "strip" :loops (...))`,
+  with `:dir` (radians from east) and `:cell` (0.6 m, campus's) if it wants other than its longest
+  edge's direction and campus's cells.
+- `teig:patch` makes its grid from a resolved map's features: square cells in the patch's frame
+  (x along :dir, y to its left), covering the outline and 16 cells round it, 2d arrays indexed
+  (i j) as campus's are:
+  - `in`: 1 where a cell's middle is in the patch;
+  - `at`: the feature at a cell's middle, of the types in `*paint-order*` (cover, area, clear, road
+    within half its :w, building, tree), the later over the earlier;
+  - `gates`: where the map's roads cross the patch's edge, the patch's cell nearest each crossing,
+    in the order of the roads and along each.
+- Back to vectors: `teig:patch-loops` traces the cells a test holds for on their edges: for each
+  4-connected piece its outline (counter-clockwise) and holes (clockwise), its corners only, or
+  those `gmsh:loop/simplify` keeps within tol. Pieces that touch at a corner stay apart.
+  `teig:patch-line` makes a route of cells a line: its ends and turns, or a douglas-peucker of them.
+- Tests: `test/patch.lisp` on a square (cells, frame, what is round it, gates, loops with a hole,
+  pieces at a corner, a stair, routes) and on an L turned 30 degrees (its frame, its 174 cells, its
+  loop the L again) and one given a :dir.
+- Check at full size: sentrum-edit's clear-6 (the cleared-lots strip, 4750 m2, 5 corners) as a patch
+  over nannestad's map (803 features): a 235 by 100 grid in 0.03 s, 13210 cells in it (4756 m2).
+  The three old buildings in it, traced back from their cells, are within 1.3% of their area; the
+  patch traced back is 30 corners, and 5 within a cell. Gates: 6, but the road along the strip's
+  top edge (r163) crosses it 3 times, and r230 clips a corner (2 gates 1.5 m apart). Stage 4 picks
+  from them.
 
 **Stage 4: a first generator, in the cleared-lots strip.**
 - A small part of campus's map logic, copied with a "from campus/src/…" note, as campus did from
@@ -110,7 +144,7 @@ a tests system, the `~/common-lisp/teig` link. The owner runs `git init`.
 2. **Road ids.** Map roads have no ids today: the sheet numbers them in file order, and `unroad`
    matches a road by its ends. Can nannestad_vectors.py keep NVDB's and OSM's own ids? Until it
    can: the file order (`r1`, `r2`, ...), as the sheet does. Stage 2's import turns an unroad into
-   a delete of the road with those ends.
+   a delete of the road with those ends (done).
 3. **campus's code: copy or share?** Suggested: copy for milestone 1. Once the patch versions work,
    campus may move to teig's.
 4. **Heights in a patch.** Flat in milestone 1. Later the host passes a height function (stad's DTM,

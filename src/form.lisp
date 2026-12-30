@@ -20,10 +20,12 @@
 
 (defun -dvec (xs least what)
   "QQQ: xs (numbers x y ..., or a dvec) as a dvec of at least least points; what says whose."
-  (cond ((typep xs 'veq:dvec) xs)
-        ((and (listp xs) (every #'realp xs) (evenp (length xs)) (>= (length xs) (* 2 least)))
-         (make-array (length xs) :element-type 'double-float :initial-contents (mapcar (lambda (x) (float x 1d0)) xs)))
-        (t (error "teig: ~a: not ~d or more points (x y ...): ~s" what least xs))))
+  (let ((v (if (and (listp xs) (every #'realp xs))
+               (make-array (length xs) :element-type 'double-float :initial-contents (mapcar (lambda (x) (float x 1d0)) xs))
+               xs)))
+    (unless (and (typep v 'veq:dvec) (evenp (length v)) (>= (length v) (* 2 least)))
+      (error "teig: ~a: not ~d or more points (x y ...): ~s" what least xs))
+    v))
 
 (defun -geom (k v what)
   "QQQ: the value v of the key k, its geometry as dvecs; what says whose."

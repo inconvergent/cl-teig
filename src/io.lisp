@@ -68,7 +68,7 @@ what says whose."
   "QQQ: the map m written to the stream s (READ AND WRITE): the header on the first line, then each
 layer's keys on a line of their own, then its features, one a line."
   (with-standard-io-syntax
-    (let ((*print-case* :downcase) (*print-pretty* nil) (*read-default-float-format* 'double-float))
+    (let ((*print-case* :downcase) (*print-pretty* nil) (*print-readably* nil) (*read-default-float-format* 'double-float))
       (flet ((plist (p) (loop for (k v) on p by #'cddr do (write-char #\Space s) (-put k s) (write-char #\Space s) (-put v s))))
         (write-string "(:map" s)
         (plist (map-header m))
