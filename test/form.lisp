@@ -3,7 +3,7 @@
 
 (in-package #:teig-tests)
 
-(plan 21)
+(plan 23)
 
 (defparameter *small* (asdf:system-relative-pathname :teig "test/data/small.map"))
 (defun text (m) (with-output-to-string (s) (teig:write-map m s)))
@@ -28,6 +28,10 @@
 (is (text (teig:tmap (list (teig:layer :g (list (teig:feature :road :line '(1.23456 -0.004 12.3 0.016 -1.996 7)))))))
     (format nil "(:map~% (:layer :g~%  (:road :line (1.23 0 12.3 0.02 -2 7))))~%")
     "geometry to the cm, no trailing zeros")
+
+(let ((j (teig:join-maps (list (from "(:map :name a :origin (1 2) (:layer :m))") (from "(:map :name b :origin (1 2) (:layer :e))")))))
+  (is (list (teig:map-get j :name) (mapcar #'teig:layer-name (teig:map-layers j))) '(:a (:m :e)) "joined: the first's header, the layers in order"))
+(is-error (teig:join-maps (list (from "(:map :origin (1 2))") (from "(:map :origin (1 3))"))) 'error "maps in two frames are not joined")
 
 (is (teig:map-get (from "(:map :name small)") :name) :small "a bare word reads as a keyword")
 (is-error (from "(:map :name 'x)") 'error "a quote is not data")

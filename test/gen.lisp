@@ -44,7 +44,7 @@
                                      (and (gethash (getf pl :node) on-path) (some (lambda (gt) (eql k (apply #'aref ids (getf gt :cell)))) (teig::gen-gates g)))))
                       (teig::gen-plazas g)))
           "every plaza on a path to a gate"))
-    (let ((teig::*gen* g) (teig::*params* teig:*gen-params*))
+    (let ((teig::*gen* g) (teig::*params* teig:*gen-params*) (teig/grid:*par* #'teig::par))
       (is (bits (teig::mask '(:inset 6))) (* (- 120 12) (- 50 12)) ":inset")
       (is (bits (teig::mask '(:map :building))) (length (funcall cells (lambda (i j) (let ((f (aref (teig:patch-at p) i j))) (and f (equal (teig:ft-id f) "out"))))))
           ":map, the replaced building not")
@@ -61,7 +61,7 @@
 
 (let ((ring (make-array '(5 5) :element-type 'bit :initial-element 0)))
   (loop for i from 1 to 3 do (loop for j from 1 to 3 unless (= i j 2) do (setf (sbit ring i j) 1)))
-  (labels ((ev (f) (if (eq f :ring) ring (teig/grid:mask-op (first f) (rest f) 5 5 #'ev #'identity))))
+  (labels ((ev (f) (if (eq f :ring) ring (teig/grid:mask-op (first f) (rest f) 5 5 #'ev))))
     (is (bits (ev '(:enclosed (:not :ring)))) 1 "mask-op: :enclosed, the hole in a ring")
     (ok (handler-case (progn (ev '(:near :ring)) nil) (error () t)) "mask-op: an op short of args is refused")))
 

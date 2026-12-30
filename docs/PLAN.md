@@ -338,6 +338,20 @@ checks and a suggested commit:
     for 9.6 m). On a slope the uphill side's ground floor is partly under the ground (strip-b1:
     up to 1.06 m). The IFC carries rooms and furniture too (22 MB for the g1 crop).
 
+**Review, batch B (2026-12-30):** the seams with campus and stad.
+- `teig/grid` keeps the grid tools; those of 1a's that are not (`row-of`, `tally`, `sorted-keys`,
+  `ensure-gethash`, `rle`, `unrle`, `-divide`, `-signed-area`, `-ccw`) went back to campus, their
+  only user. campus's layers use `teig/grid` themselves, and campus.core no longer exports its
+  names again.
+- Shared with campus: `on?` (inline, typed), `bits` (a bit grid where a test holds) and `-num`
+  (a number or a parameter's key, read with `*par*`; was `-key`). `mask-op` reads its numbers
+  with `-num`, so it lost its `num` argument; the generator its own `on?` and `num`.
+- `join-maps`: one map of several maps' layers, the first's header, an error when their
+  `:origin` differ; stad's corrections and campus's `map=` use it.
+- 10 exports nobody outside teig used are gone (`feature-p`, `map-header`, `parse-map`,
+  `*paint-order*` and the like).
+- Checks: teig's tests (72, 2 new on `join-maps`), `gen-1.map` unchanged.
+
 ## Open questions
 
 1. **Edits: layers or one merged map?** Layers, as suggested (stage 1).

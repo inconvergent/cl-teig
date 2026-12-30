@@ -69,23 +69,18 @@ zone's kind); bldg, the building's number at a cell (-1 none); its gates, buildi
 
 ; MASKS -----------------------------------------------------------------------------------------
 
-(defun on? (m i j) (= 1 (sbit m i j)))
-
 (defun mask (form &aux (g *gen*) (p (gen-patch g)) (nx (patch-nx p)) (ny (patch-ny p)))
   "QQQ: the bit grid of the mask form (MASKS) over *gen*."
-  (labels ((of (pred) (let ((m (make-array (list nx ny) :element-type 'bit :initial-element 0)))
-                        (do-cells (i j nx ny) (when (funcall pred i j) (setf (sbit m i j) 1)))
-                        m))
-           (num (x) (if (keywordp x) (par x) x))
+  (labels ((of (pred) (bits nx ny pred))
            (sub (f) (mask f)))
     (cond ((eq form t) (of (constantly t)))
-          ((null form) (of (constantly nil)))
+          ((null form) (of nil))
           ((keywordp form) (mask (second (or (assoc form (par :masks)) (error "teig: no mask ~s" form)))))
-          ((assoc (first form) *mask-ops*) (mask-op (first form) (rest form) nx ny #'sub #'num))
+          ((assoc (first form) *mask-ops*) (mask-op (first form) (rest form) nx ny #'sub))
           (t (destructuring-bind (op &rest a) form
                (ecase op
                  (:in (of (lambda (i j) (= 1 (aref (patch-in p) i j)))))
-                 (:inset (-erode (sub '(:in)) (num (first a))))
+                 (:inset (-erode (sub '(:in)) (-num (first a))))
                  (:map (of (lambda (i j) (let ((f (aref (patch-at p) i j))) (and f (member (ft-type f) a) (not (gethash f (gen-gone g))))))))
                  (:ground (of (lambda (i j) (member (aref (gen-ground g) i j) a))))
                  (:bldg (of (lambda (i j) (= (aref (gen-bldg g) i j) (first a)))))

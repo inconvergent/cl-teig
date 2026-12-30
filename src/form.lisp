@@ -71,3 +71,9 @@ and its features."
   header layers)
 
 (defun map-get (m k &optional default) "QQQ: the value of the map m's header key k, or default." (getf (map-header m) k default))
+
+(defun join-maps (maps &aux (o (map-get (first maps) :origin)))
+  "QQQ: one map of the layers of maps, in order, with the first's header; an error when their
+:origin differ, so a map's layers are in one frame (to resolve as one)."
+  (dolist (m (rest maps)) (unless (equal (map-get m :origin) o) (error "teig: maps in the frames ~a and ~a" o (map-get m :origin))))
+  (apply #'tmap (mapcan (lambda (m) (copy-list (map-layers m))) maps) (map-header (first maps))))

@@ -1,8 +1,8 @@
 ; QQQ: GRIDS: the tools the automata share, teig's generators and campus's, and the ops that
-; combine masks (MASKS). a grid is a 2d array indexed (x y), a cell the list (x y). moved from
-; campus/src/core/grid.lisp (2026-12-30, PLAN.md milestone 2, step 1): campus.core uses this
-; package and exports its names again, so a change here is a change to campus too. every draw is
-; from *random-state*, by veq's rnd or CL's random; a parameter's value is drawn by DRAWS.
+; combine masks (MASKS). a grid is a 2d array indexed (x y), a cell the list (x y), a bit grid one
+; of bits. moved from campus/src/core/grid.lisp (2026-12-30, PLAN.md milestone 2, step 1): campus's
+; layers use this package, so a change here is a change to campus too. every draw is from
+; *random-state*, by veq's rnd or CL's random; a parameter's value is drawn by DRAWS.
 
 (in-package #:teig/grid)
 
@@ -24,6 +24,17 @@
          (loop named #:box-a for ,a fixnum from (max 0 (- ,gx ,gr)) to (min (1- ,gnx) (+ ,gx ,gr))
                do (loop named #:box-b for ,b fixnum from (max 0 (- ,gy ,gr)) to (min (1- ,gny) (+ ,gy ,gr))
                         do (progn ,@body)))))))
+
+(declaim (inline on?))
+(defun on? (m x y)
+  "QQQ: cell (x y) of bit grid m is set. inline and typed: the automata ask it of every cell."
+  (declare (type (simple-array bit (* *)) m))
+  (= 1 (sbit m x y)))
+
+(defun bits (nx ny &optional pred &aux (m (make-array (list nx ny) :element-type 'bit :initial-element 0)))
+  "QQQ: an nx by ny bit grid, set where (pred x y) holds; none set without pred."
+  (when pred (do-cells (x y nx ny) (when (funcall pred x y) (setf (sbit m x y) 1))))
+  m)
 
 (defun cells-where (nx ny test)
   "QQQ: ((x y) ...) the cells (test x y) holds for, x outer."
@@ -148,11 +159,9 @@ first, equals shuffled, at most max."
   "QQQ: bit grid m eroded by r: m less what is r or less from a cell not of m (-dilate)."
   (bit-and m (bit-not (-dilate (bit-not m) r))))
 
-(defun open-grid (nx ny in? r &aux (m (make-array (list nx ny) :element-type 'bit :initial-element 0)))
+(defun open-grid (nx ny in? r &aux (back (-dilate (-erode (bits nx ny in?) r) r)))
   "QQQ: (lambda (x y)): (in? x y) opened by r, so what is thinner than 2r + 1 is taken off."
-  (do-cells (x y nx ny) (when (funcall in? x y) (setf (sbit m x y) 1)))
-  (let ((back (-dilate (-erode m r) r)))
-    (lambda (x y) (= 1 (sbit back x y)))))
+  (lambda (x y) (on? back x y)))
 
 (defun largest-piece (nx ny in?)
   "QQQ: (lambda (x y)): is (x y) in the largest *n4* piece of (in? x y), the first of equals?"
@@ -311,27 +320,9 @@ are reused. at most 2^20 cells a side and 2^31 a cost, so the arithmetic stays f
   "QQQ: one of the first n of ranked, the best first, drawn."
   (rnd:rndget (subseq ranked 0 (min n (length ranked)))))
 
-(defun tally (xs &key (key #'first) &aux out)
-  "QQQ: ((k n) ...): how many of xs have each (key x), in the order the keys first come."
-  (dolist (x xs (nreverse out))
-    (let ((e (assoc (funcall key x) out)))
-      (if e (incf (second e)) (push (list (funcall key x) 1) out)))))
-
 (defun in-rect? (r x y)
   "QQQ: is (x y) in rect r (x0 y0 x1 y1), its far edges out?"
   (destructuring-bind (x0 y0 x1 y1) r (and (<= x0 x) (< x x1) (<= y0 y) (< y y1))))
-
-(defun row-of (k table what)
-  "QQQ: the row (k ...) of table, an error what k where there is none."
-  (or (assoc k table) (error "~a ~s" what k)))
-
-(defun sorted-keys (h &optional (pred #'<) (key #'identity))
-  "QQQ: the keys of hash h, sorted by pred (of their key)."
-  (sort (loop for k being the hash-keys of h collect k) pred :key key))
-
-(defmacro ensure-gethash (k h form &aux (kk (gensym)) (hh (gensym)))
-  "QQQ: (gethash k h), form put there first where that is nil."
-  `(let ((,kk ,k) (,hh ,h)) (or (gethash ,kk ,hh) (setf (gethash ,kk ,hh) ,form))))
 
 (defun grid-of (nx ny f &aux (g (make-array (list nx ny) :element-type 'fixnum)))
   "QQQ: an nx by ny fixnum grid of (f x y)."
@@ -363,19 +354,6 @@ are reused. at most 2^20 cells a side and 2^31 a cost, so the arithmetic stays f
 (defun uv->xy (x? u v)
   "QQQ: (x y) of the cell u along and v across an axis: along x when x?, else along y."
   (if x? (list u v) (list v u)))
-
-(defun -divide (a b step &key (n (max 1 (ceiling (- b a) step))))
-  "QQQ: (u ...) n + 1 points from a to b, evenly, both ends too: at most step apart."
-  (loop for i from 0 to n collect (+ a (* (- b a) (/ i n)))))
-
-(defun -signed-area (poly)
-  "QQQ: the area of polygon poly ((x y) ...), more than 0 when it runs counterclockwise from above."
-  (* 0.5 (loop for (p q) on (append poly (list (first poly))) while q
-               sum (- (* (first p) (second q)) (* (first q) (second p))))))
-
-(defun -ccw (poly)
-  "QQQ: polygon poly ((x y) ...) counterclockwise from above: as it is, or reversed."
-  (if (minusp (-signed-area poly)) (reverse poly) poly))
 
 (defun frame2 (ox oy ax ay bx by)
   "QQQ: (lambda (i j)) -> (x y): i along (ax ay) and j along (bx by) from (ox oy); integer in, integer out."
@@ -410,16 +388,6 @@ longest run up y, then columns across x. key is asked once a cell."
               (loop for a from x below x1 do (loop for b from y below y1 do (setf (sbit done a b) 1)))
               (push (list x y x1 y1 k) out)))))))
   (nreverse out))
-
-(defun rle (xs &aux out)
-  "QQQ: (v n v n ...): the runs of equal (eql) values of the sequence xs."
-  (let ((v nil) (n 0))
-    (map nil (lambda (x) (if (and (plusp n) (eql x v)) (incf n) (progn (when (plusp n) (push v out) (push n out)) (setf v x n 1)))) xs)
-    (when (plusp n) (push v out) (push n out)))
-  (nreverse out))
-
-(defun unrle (l) "QQQ: the values of runs (v n v n ...), a list."
-  (loop for (v n) on l by #'cddr nconc (make-list n :initial-element v)))
 
 ; WINDOWS AND RECTS ---------------------------------------------------------------------------
 ; QQQ: a window is (x0 y0 x1 y1), [x0 x1) x [y0 y1), the part of a grid a pass works in.
@@ -461,24 +429,24 @@ longest run up y, then columns across x. key is asked once a cell."
 (defvar *par* (lambda (k) (error "draw: ~s is a parameter's key, and no host has bound *par*" k))
   "QQQ: the function a draw reads a parameter's key with: the host's parameter lookup.")
 
-(defun -key (v) (if (keywordp v) (funcall *par* v) v))
+(defun -num (v) "QQQ: v, a number or a parameter's key (read with *par*)." (if (keywordp v) (funcall *par* v) v))
 (defun -one-of? (rng) (and (consp rng) (eq (first rng) :one-of)))
 
-(defun rf (rng &aux (rng (-key rng)))
+(defun rf (rng &aux (rng (-num rng)))
   "QQQ: a random float in (lo hi) (lo when hi is no more), one of (:one-of ...), or the number rng."
   (cond ((numberp rng) rng)
-        ((-one-of? rng) (-key (rnd:rndget (rest rng))))
-        (t (let ((lo (-key (first rng))) (hi (-key (second rng)))) (if (> hi lo) (+ lo (random (float (- hi lo)))) lo)))))
+        ((-one-of? rng) (-num (rnd:rndget (rest rng))))
+        (t (let ((lo (-num (first rng))) (hi (-num (second rng)))) (if (> hi lo) (+ lo (random (float (- hi lo)))) lo)))))
 
-(defun ri (rng &aux (rng (-key rng)))
+(defun ri (rng &aux (rng (-num rng)))
   "QQQ: a random integer in inclusive (lo hi), one of (:one-of ...), or the number rng; rf for non-integer ends."
   (cond ((numberp rng) rng)
-        ((-one-of? rng) (-key (rnd:rndget (rest rng))))
-        (t (let ((lo (-key (first rng))) (hi (-key (second rng))))
+        ((-one-of? rng) (-num (rnd:rndget (rest rng))))
+        (t (let ((lo (-num (first rng))) (hi (-num (second rng))))
              (if (and (integerp lo) (integerp hi)) (+ lo (random (max 1 (1+ (- hi lo))))) (rf (list lo hi)))))))
 
 (defun chance? (p) "QQQ: true with chance p (a number or a parameter's key; nil is 0): one draw, always."
-  (< (random 1.0) (or (-key p) 0)))
+  (< (random 1.0) (or (-num p) 0)))
 
 (defun weighted (xs &key (key (lambda (x) (getf (rest x) :weight 1))))
   "QQQ: one of xs, drawn by (key x); the first when they all weigh 0, nil for none."
@@ -564,7 +532,7 @@ nearest (sx sy)."
                                           collect c and do (funcall take! (first c) (second c)))))
     front))
 
-(defun stamp-grower (shape d at box free? take! &aux (ec (-key :edge-clear)))
+(defun stamp-grower (shape d at box free? take! &aux (ec (-num :edge-clear)))
   "QQQ: a grower of shape (:bar :L :T :U :H :ring :Z :plate), its wings d wide, laid round at (x y)
 in box (x0 y0 x1 y1), :edge-clear in from its sides. the caller draws shape and d, and keeps them."
   (multiple-value-bind (plus minus) (-stamp-rects shape d)
@@ -661,35 +629,32 @@ from it, x outer."
   "QQQ: the ops that combine masks, mask-op's: (op ((mode type name) ...) doc), mode :req or :rest,
 type :mask (a mask) or :num (a number or a parameter's key).")
 
-(defun mask-op (op args w h sub num)
+(defun mask-op (op args w h sub)
   "QQQ: the w by h bit grid of the mask (op . args), op one of *mask-ops*: (sub form) is the grid of
-a mask in it, the host's, and (num x) a number's value (x a number or the host's parameter key)."
+a mask in it, the host's; a number in it a number or the host's parameter key (-num)."
   (let* ((modes (second (or (assoc op *mask-ops*) (error "mask: no op ~s" op))))
          (n (count :req modes :key #'first)) (m (first args)) (r (second args)))
     (unless (if (find :rest modes :key #'first) (>= (length args) n) (= (length args) n))
       (error "mask: ~s takes ~d arg~:p: ~s" op n (cons op args)))
-    (flet ((of (pred) (let ((g (make-array (list w h) :element-type 'bit :initial-element 0)))
-                        (do-cells (x y w h) (when (funcall pred x y) (setf (sbit g x y) 1)))
-                        g))
-           (sub (f) (funcall sub f))
-           (num (x) (funcall num x)))
+    (flet ((of (pred) (bits w h pred))
+           (sub (f) (funcall sub f)))
       (ecase op
         (:and (if args (reduce #'bit-and (mapcar #'sub args)) (sub t)))
         (:or (if args (reduce #'bit-ior (mapcar #'sub args)) (sub nil)))
         (:not (bit-not (sub m)))
-        (:near (-dilate (sub m) (num r)))
+        (:near (-dilate (sub m) (-num r)))
         ; QQQ: not less than r away: not r - 1 or less, of the whole steps under r
-        (:far (bit-not (-dilate (sub m) (1- (ceiling (num r))))))
-        (:erode (-erode (sub m) (num r)))
-        (:open (let ((r (num r))) (-dilate (-erode (sub m) r) r)))
-        (:close (let ((r (num r))) (-erode (-dilate (sub m) r) r)))
-        (:largest (let ((g (sub m))) (of (largest-piece w h (lambda (x y) (= 1 (sbit g x y)))))))
+        (:far (bit-not (-dilate (sub m) (1- (ceiling (-num r))))))
+        (:erode (-erode (sub m) (-num r)))
+        (:open (let ((r (-num r))) (-dilate (-erode (sub m) r) r)))
+        (:close (let ((r (-num r))) (-erode (-dilate (sub m) r) r)))
+        (:largest (let ((g (sub m))) (of (largest-piece w h (lambda (x y) (on? g x y))))))
         (:enclosed (let ((g (sub m)))
-                     (multiple-value-bind (ids k) (pieces w h (lambda (x y) (= 1 (sbit g x y))))
+                     (multiple-value-bind (ids k) (pieces w h (lambda (x y) (on? g x y)))
                        (let ((edge (make-array k :initial-element nil)))
                          (do-cells (x y w h)
                            (when (and (aref ids x y) (or (= x 0) (= y 0) (= x (1- w)) (= y (1- h))))
                              (setf (aref edge (aref ids x y)) t)))
                          (of (lambda (x y) (and (aref ids x y) (not (aref edge (aref ids x y))))))))))
         ; QQQ: one draw a cell, x outer, single floats (campus's chance?)
-        (:chance (let ((p (num (first args)))) (of (lambda (x y) (declare (ignore x y)) (chance? p)))))))))
+        (:chance (let ((p (-num (first args)))) (of (lambda (x y) (declare (ignore x y)) (chance? p)))))))))
