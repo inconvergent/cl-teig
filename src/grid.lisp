@@ -1,8 +1,7 @@
 ; QQQ: GRIDS: the tools the automata share, teig's generators and campus's, and the ops that
 ; combine masks (MASKS). a grid is a 2d array indexed (x y), a cell the list (x y), a bit grid one
-; of bits. moved from campus/src/core/grid.lisp (2026-12-30, PLAN.md milestone 2, step 1): campus's
-; layers use this package, so a change here is a change to campus too. every draw is from
-; *random-state*, by veq's rnd or CL's random; a parameter's value is drawn by DRAWS.
+; of bits. campus's layers use this package, so a change here is a change to campus too. every
+; draw is from *random-state*, by veq's rnd or CL's random; a parameter's value is drawn by DRAWS.
 
 (in-package #:teig/grid)
 
@@ -91,8 +90,7 @@
 (in? x y) holds for, traced on their edges with the cells on the left: outlines counter-clockwise,
 holes clockwise; where cells touch only at a corner a loop turns left, so they stay apart. a loop
 is (at a b) at each corner (a b) it turns at, the cell (a b)'s lower left, from the first of its
-corners in order, x outer; cells has a cell on each loop's left. moved from teig's patch.lisp and
-stad's outlines.lisp (2026-12-30)."
+corners in order, x outer; cells has a cell on each loop's left."
   (labels ((in (x y) (and (<= x0 x) (< x x1) (<= y0 y) (< y y1) (funcall in? x y)))
            (on? (a b d) (= 1 (aref e (- a x0) (- b y0) d)))
            (put (a b d v) (setf (aref e (- a x0) (- b y0) d) v))
@@ -458,7 +456,7 @@ longest run up y, then columns across x. key is asked once a cell."
 ; DRAWS ---------------------------------------------------------------------------------------
 ; QQQ: a parameter's value is drawn from: a number, a range (lo hi), inclusive, or (:one-of a ...).
 ; each of them may be a parameter's key, read with *par*, the host's lookup (campus's par, teig's
-; generator's). moved from campus/src/core/params.lisp (2026-12-30).
+; generator's).
 
 (defvar *par* (lambda (k) (error "draw: ~s is a parameter's key, and no host has bound *par*" k))
   "QQQ: the function a draw reads a parameter's key with: the host's parameter lookup.")
@@ -497,7 +495,6 @@ longest run up y, then columns across x. key is asked once a cell."
 ; a step, so it gives way where another building is. a grower is a step thunk, true while it grows;
 ; free? and take! are the host's tests and writes at (x y). a stamp's sizes are parameters' keys
 ; (:stamp-w :stamp-d :bar-len :plate-w :plate-d :notches :notch :edge-clear), drawn by DRAWS.
-; moved from campus/src/map/footprints.lisp (2026-12-30), and teig's copy of it gone.
 
 (defun clamp (v lo hi) "QQQ: v in [lo hi], lo when hi is under it." (max lo (min v hi)))
 
@@ -579,8 +576,7 @@ in box (x0 y0 x1 y1), :edge-clear in from its sides. the caller draws shape and 
 ; QQQ: a door is (:at (x y) :out (dx dy) :w w :deep d ...): (x y) its building's cell mid door,
 ; (dx dy) the way out, w cells wide, its building's cells d deep behind it. the host says which
 ; cells are the building's (own?), which a door may open onto (out?), and how good a door's cell
-; is (score, the least the best). moved from campus/src/map/doors.lisp (2026-12-30), and teig's
-; copy gone.
+; is (score, the least the best).
 
 (defun door-strip (door)
   "QQQ: (values at lo hi): (at i k) the cell i across door, k out (0 the facade cell, < 0 inside)."
@@ -619,8 +615,7 @@ deep in and out? one out across its width; clear? when out? clear out across it.
 ; ZONES ---------------------------------------------------------------------------------------
 ; QQQ: the cells of (in? x y) as zones: seeds apart cells apart, most room first, and in front of
 ; them the first cell of each piece lo cells or more that none fell in, grown from all at once. a
-; piece under lo cells is no zone. the host draws each zone's kind. moved from campus/src/enrich/
-; ground.lisp's step/zones (2026-12-30), and teig's copy gone.
+; piece under lo cells is no zone. the host draws each zone's kind.
 
 (defun zones (nx ny in? apart lo &aux (zone (make-array (list nx ny) :element-type 'fixnum :initial-element -1)))
   "QQQ: (values seeds cells): seeds ((x y) ...), and cells ((x y) ...) a list a seed, the zone grown

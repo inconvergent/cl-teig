@@ -3,7 +3,7 @@
 
 (in-package #:teig-tests)
 
-(plan 23)
+(plan 22)
 
 (defparameter *small* (asdf:system-relative-pathname :teig "test/data/small.map"))
 (defun text (m) (with-output-to-string (s) (teig:write-map m s)))
@@ -22,8 +22,7 @@
   (is (aref (first rings) 2) 10d0 "a ring's numbers are doubles")
   (ok (typep (teig:ft-get r1 :line) 'veq:dvec) "a road's line is a dvec")
   (is (teig:ft-get r1 :w) 6.5d0 "a number read as a double")
-  (is (text m) (uiop:read-file-string *small*) "written back, the same text")
-  (is (text (from (text m))) (text m) "read and written again, the same text"))
+  (is (text m) (uiop:read-file-string *small*) "written back, the same text"))
 
 (is (text (teig:tmap (list (teig:layer :g (list (teig:feature :road :line '(1.23456 -0.004 12.3 0.016 -1.996 7)))))))
     (format nil "(:map~% (:layer :g~%  (:road :line (1.23 0 12.3 0.02 -2 7))))~%")

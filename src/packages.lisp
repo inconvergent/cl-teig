@@ -12,8 +12,7 @@
     #:*par* #:-num #:rf #:ri #:chance? #:weighted #:clamp #:fill-grower #:stamp-grower
     #:door-strip #:door-cands #:pick-doors #:zones #:*mask-ops* #:mask-op)
   (:documentation "QQQ: the tools the automata share, on 2d arrays indexed (x y), the draws, the
-stamp grower, doors, zones and the mask ops: campus's, moved here (src/grid.lisp's top). campus's
-layers use it."))
+stamp grower, doors, zones and the mask ops (src/grid.lisp's top). campus's layers use it."))
 
 (defpackage #:teig
   (:use #:common-lisp #:teig/grid)

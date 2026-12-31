@@ -7,7 +7,7 @@
 
 (setf prove:*enable-colors* nil)
 
-(defparameter *test-files* '("form" "resolve" "patch" "gen") "QQQ: test/<name>.lisp, in order: each stage adds its own.")
+(defparameter *test-files* '("form" "resolve" "patch" "gen") "QQQ: test/<name>.lisp, in order: a file a part.")
 
 (defun run-tests ()
   "QQQ: the files TEIG_TESTS names (words), else *test-files*; quits with status 7 if any fails."
