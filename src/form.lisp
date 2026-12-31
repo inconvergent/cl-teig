@@ -72,8 +72,22 @@ and its features."
 
 (defun map-get (m k &optional default) "QQQ: the value of the map m's header key k, or default." (getf (map-header m) k default))
 
+(defun -moved (layer dx dy)
+  "QQQ: a copy of layer with its features' geometry (*loops-keys*, *line-keys*) moved by dx dy, m."
+  (flet ((mv (v) (let ((w (copy-seq v))) (loop for i from 0 below (length w) by 2 do (incf (aref w i) dx) (incf (aref w (1+ i)) dy)) w)))
+    (-layer (layer-name layer) (layer-props layer)
+            (mapcar (lambda (f) (-feature (ft-type f) (ft-id f)
+                                          (loop for (k v) on (ft-props f) by #'cddr
+                                                nconc (list k (cond ((member k *loops-keys*) (mapcar #'mv v)) ((member k *line-keys*) (mv v)) (t v))))
+                                          (ft-layer f) (ft-prior f)))
+                    (layer-features layer)))))
+
 (defun join-maps (maps &aux (o (map-get (first maps) :origin)))
-  "QQQ: one map of the layers of maps, in order, with the first's header; an error when their
-:origin differ, so a map's layers are in one frame (to resolve as one)."
-  (dolist (m (rest maps)) (unless (equal (map-get m :origin) o) (error "teig: maps in the frames ~a and ~a" o (map-get m :origin))))
-  (apply #'tmap (mapcan (lambda (m) (copy-list (map-layers m))) maps) (map-header (first maps))))
+  "QQQ: one map of the layers of maps, in order, with the first's header: a map with another
+:origin moved into the first's frame, so the layers are in one frame (to resolve as one)."
+  (apply #'tmap (loop for m in maps for mo = (map-get m :origin)
+                      nconc (if (or (equal mo o) (null mo) (null o))
+                                (copy-list (map-layers m))
+                                (let ((dx (float (- (first mo) (first o)) 1d0)) (dy (float (- (second mo) (second o)) 1d0)))
+                                  (mapcar (lambda (l) (-moved l dx dy)) (map-layers m)))))
+         (map-header (first maps))))

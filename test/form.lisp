@@ -31,7 +31,9 @@
 
 (let ((j (teig:join-maps (list (from "(:map :name a :origin (1 2) (:layer :m))") (from "(:map :name b :origin (1 2) (:layer :e))")))))
   (is (list (teig:map-get j :name) (mapcar #'teig:layer-name (teig:map-layers j))) '(:a (:m :e)) "joined: the first's header, the layers in order"))
-(is-error (teig:join-maps (list (from "(:map :origin (1 2))") (from "(:map :origin (1 3))"))) 'error "maps in two frames are not joined")
+(let ((j (teig:join-maps (list (from "(:map :origin (1 2))") (from "(:map :origin (11 3) (:layer :e (:area :loops ((0 0 1 0 1 1))) (:road :w 2 :line (0 0 5 5))))")))))
+  (is (text j) (format nil "(:map :origin (1 2)~% (:layer :e~%  (:area :loops ((10 1 11 1 11 2)))~%  (:road :w 2 :line (10 1 15 6))))~%")
+      "a map in another frame moved into the first's"))
 
 (is (teig:map-get (from "(:map :name small)") :name) :small "a bare word reads as a keyword")
 (is-error (from "(:map :name 'x)") 'error "a quote is not data")
