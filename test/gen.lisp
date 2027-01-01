@@ -14,7 +14,7 @@
 (defun gen-text (l) (with-output-to-string (s) (teig:write-map (teig:tmap (list l) :origin '(0 0)) s)))
 (defun bits (m) (loop for k below (array-total-size m) count (= 1 (row-major-aref m k))))
 
-(plan 21)
+(plan 22)
 
 (multiple-value-bind (l g) (teig:generate *gen-patch* *gen-fs* :seed 1)
   (let* ((p (teig::gen-patch g)) (bl (teig::gen-bldg g)) (nx (teig:patch-nx p)) (ny (teig:patch-ny p))
@@ -53,6 +53,12 @@
     (is (gen-text l) (uiop:read-file-string (asdf:system-relative-pathname :teig "test/data/gen-1.map")) "seed 1's layer as it was")
     (is (gen-text (teig:generate *gen-patch* *gen-fs* :seed 1)) (gen-text l) "the same seed, the same layer")
     (isnt (gen-text (teig:generate *gen-patch* *gen-fs* :seed 2)) (gen-text l) "another seed, another")))
+
+(let ((fs (teig:layer-features (teig:generate (teig:feature :patch :id "p" :recipe :flats :campus '(:facade-style :punched) :loops '((0 0 72 0 72 30 0 30)))
+                                              *gen-fs* :seed 1 :params '(:recipe :office)))))
+  (is (remove-duplicates (loop for f in fs when (eq (teig:ft-type f) :building) collect (list (teig:ft-get f :recipe) (teig:ft-get f :campus))) :test #'equal)
+      '((:flats (:facade-style :punched)))
+      "a patch's keys over the host's params, its :campus its buildings'"))
 
 (let ((r (teig::route 5 5 '((0 0)) (lambda (i j) (and (= i 4) (= j 4))) (constantly 1) 10)))
   (is (list (length r) (first r) (car (last r)) (loop for (a b c) on r while c count (/= (- (first b) (first a)) (- (first c) (first b)))))

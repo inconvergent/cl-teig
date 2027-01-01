@@ -17,7 +17,8 @@
 ; the layer: the map's buildings mostly in the patch deleted; the patch an area of :base-surface;
 ; the plazas and the zones with a :surface areas; the paths roads (centre lines); the buildings
 ; footprints with :h (:storeys of :storey-h), :roof, :recipe (a house kind of campus's, which builds
-; it: :recipe, a row's over it) and :footprint (its row). the ground is flat.
+; it: :recipe, a row's over it), :campus (campus's parameters for it, a row's over the patch's:
+; :campus (:facade-style :punched)) and :footprint (its row). the ground is flat.
 ;
 ; MASKS, sets of cells as data (campus/src/core/mask.lisp's language, with the patch's own terms),
 ; a number in them a number or a parameter's key:
@@ -47,7 +48,7 @@
     :path-w 5 :path-inset 3 :path-turn 12 :path-costs (:path 1 :plaza 1 :lawn 3) :busy-d 10 :busy-cost 4
     :zone-cells 900 :zone-min-cells 40
     :zones ((:park :weight 4) (:square :weight 1 :surface :paving :when (:near (:ground :bldg) 16)))
-    :base-surface :meadow :plaza-surface :paving :path-surface :paving :tol 0.6 :bldg-tol 0)
+    :base-surface :meadow :plaza-surface :paving :path-surface :paving :tol 0.6 :bldg-tol 0 :campus nil)
   "QQQ: a generator's parameters (GENERATORS): in cells but :storey-h, :tol and :bldg-tol (m: the
 areas' and paths', the buildings' douglas-peucker); a range (lo hi) or (:one-of a ...) is drawn
 from (teig/grid's DRAWS).")
@@ -241,17 +242,18 @@ cells are in the patch."
     (loop for r in (gen-paths g) for k from 1
           do (emit :road :id (format nil "~a-w~d" id k) :surface (par :path-surface) :kind :path :w (-m (* (par :path-w) (patch-cell p))) :line (line r)))
     (loop for b in (gen-bldgs g) for k from 1
-          do (let* ((*params* (bldg-params b)) (st (ri :storeys)) (n (bldg-n b)))
-               (emit :building :id (format nil "~a-b~d" id k) :h (-m (* st (par :storey-h))) :roof (par :roof) :storeys st
-                     :recipe (par :recipe) :footprint (bldg-footprint b) :shape (bldg-shape b)
-                     :loops (first (loops-of (lambda (i j) (= (aref (gen-bldg g) i j) n)) (float (par :bldg-tol) 1d0))))))
+          do (let* ((*params* (bldg-params b)) (st (ri :storeys)) (n (bldg-n b)) (c (par :campus)))
+               (apply #'emit :building :id (format nil "~a-b~d" id k) :h (-m (* st (par :storey-h))) :roof (par :roof) :storeys st
+                      :recipe (par :recipe) (append (and c (list :campus c))
+                                                    (list :footprint (bldg-footprint b) :shape (bldg-shape b)
+                                                          :loops (first (loops-of (lambda (i j) (= (aref (gen-bldg g) i j) n)) (float (par :bldg-tol) 1d0))))))))
     (layer :generated (nreverse out) :from (list :patch id :seed seed))))
 
 (defun generate (f features &key (seed 1) params)
   "QQQ: (values layer state): the layer (:generated, from (:patch id :seed seed)) a generator grows
-in the patch feature f over features, a resolved map's (GENERATORS): its parameters params, then
-f's keys, then *gen-params*; its draws from seed alone."
-  (let* ((*params* (append params (ft-props f) *gen-params*)) (*par* #'par)
+in the patch feature f over features, a resolved map's (GENERATORS): its parameters f's keys, then
+params (the host's), then *gen-params*; its draws from seed alone."
+  (let* ((*params* (append (ft-props f) params *gen-params*)) (*par* #'par)
          (*random-state* (sb-ext:seed-random-state seed))
          (p (patch f features))
          (*gen* (-gen-of p)) (g *gen*))
