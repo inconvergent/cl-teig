@@ -10,8 +10,9 @@ generated in them.
 
 - **Scope:** the shared map layer only: the map form, vector operations, generators inside patches.
   stad and campus use it. Their builders and renderers stay where they are.
-- **Buildings a generator makes:** massing (footprint, height, roof) and a recipe key (a campus
-  house kind), so campus builds the full building (facades, interiors).
+- **Buildings a generator makes:** massing (footprint, height, roof), a recipe key (a campus
+  house kind) and the patch's `:campus` (campus's parameters), so campus builds the full building
+  (facades, interiors). A patch's own keys go over the host's.
 - **Generator output:** vectors (polygons and road centre lines), not painted cells.
 - **Place:** its own folder, `~/x/teig`, linked from `~/common-lisp/teig`. stad and campus depend on it.
 - **Site data:** the map form is stad's map and its sheets' edits.
